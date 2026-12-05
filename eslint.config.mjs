@@ -11,4 +11,14 @@ export default defineConfig({ ignores: ["out/"] }, eslint.configs.recommended, {
       tsconfigRootDir: import.meta.dirname,
     },
   },
+  rules: {
+    "@typescript-eslint/no-floating-promises": [
+      "error",
+      {
+        allowForKnownSafeCalls: [
+          { from: "package", package: "node:test", name: ["describe", "it"] },
+        ],
+      },
+    ],
+  },
 });

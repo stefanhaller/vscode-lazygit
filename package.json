@@ -32,12 +32,110 @@
       {
         "command": "lazygit.toggle",
         "key": "ctrl+shift+g",
-        "mac": "alt+cmd+g"
+        "mac": "alt+cmd+g",
+        "when": "sideBarVisible && panelVisible && auxiliaryBarVisible",
+        "args": {
+          "sideBarVisible": true,
+          "panelVisible": true,
+          "auxiliaryBarVisible": true
+        }
+      },
+      {
+        "command": "lazygit.toggle",
+        "key": "ctrl+shift+g",
+        "mac": "alt+cmd+g",
+        "when": "sideBarVisible && panelVisible && !auxiliaryBarVisible",
+        "args": {
+          "sideBarVisible": true,
+          "panelVisible": true,
+          "auxiliaryBarVisible": false
+        }
+      },
+      {
+        "command": "lazygit.toggle",
+        "key": "ctrl+shift+g",
+        "mac": "alt+cmd+g",
+        "when": "sideBarVisible && !panelVisible && auxiliaryBarVisible",
+        "args": {
+          "sideBarVisible": true,
+          "panelVisible": false,
+          "auxiliaryBarVisible": true
+        }
+      },
+      {
+        "command": "lazygit.toggle",
+        "key": "ctrl+shift+g",
+        "mac": "alt+cmd+g",
+        "when": "sideBarVisible && !panelVisible && !auxiliaryBarVisible",
+        "args": {
+          "sideBarVisible": true,
+          "panelVisible": false,
+          "auxiliaryBarVisible": false
+        }
+      },
+      {
+        "command": "lazygit.toggle",
+        "key": "ctrl+shift+g",
+        "mac": "alt+cmd+g",
+        "when": "!sideBarVisible && panelVisible && auxiliaryBarVisible",
+        "args": {
+          "sideBarVisible": false,
+          "panelVisible": true,
+          "auxiliaryBarVisible": true
+        }
+      },
+      {
+        "command": "lazygit.toggle",
+        "key": "ctrl+shift+g",
+        "mac": "alt+cmd+g",
+        "when": "!sideBarVisible && panelVisible && !auxiliaryBarVisible",
+        "args": {
+          "sideBarVisible": false,
+          "panelVisible": true,
+          "auxiliaryBarVisible": false
+        }
+      },
+      {
+        "command": "lazygit.toggle",
+        "key": "ctrl+shift+g",
+        "mac": "alt+cmd+g",
+        "when": "!sideBarVisible && !panelVisible && auxiliaryBarVisible",
+        "args": {
+          "sideBarVisible": false,
+          "panelVisible": false,
+          "auxiliaryBarVisible": true
+        }
+      },
+      {
+        "command": "lazygit.toggle",
+        "key": "ctrl+shift+g",
+        "mac": "alt+cmd+g",
+        "when": "!sideBarVisible && !panelVisible && !auxiliaryBarVisible",
+        "args": {
+          "sideBarVisible": false,
+          "panelVisible": false,
+          "auxiliaryBarVisible": false
+        }
       }
     ],
     "configuration": {
       "title": "Lazygit",
       "properties": {
+        "lazygit.hidePrimarySideBar": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Hide the Primary Side Bar while lazygit is shown, and show it again afterwards."
+        },
+        "lazygit.hidePanel": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Hide the Panel while lazygit is shown, and show it again afterwards."
+        },
+        "lazygit.hideSecondarySideBar": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Hide the Secondary Side Bar while lazygit is shown, and show it again afterwards. Off by default, because the Secondary Side Bar usually shows the chat and agent sessions."
+        },
         "lazygit.path": {
           "type": "string",
           "default": "",
@@ -52,6 +150,8 @@
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
     "lint": "eslint",
+    "pretest": "npm run compile",
+    "test": "node --test \"out/test/**/*.test.js\"",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "package": "vsce package"

@@ -1,5 +1,6 @@
 import * as os from "os";
 import * as vscode from "vscode";
+import { LayoutCommands, Part, PartHider, parseVisibility } from "./layout";
 
 const toggleCommand = "lazygit.toggle";
 
@@ -15,6 +16,11 @@ class Lazygit {
       tab !== undefined &&
       tab === vscode.window.tabGroups.activeTabGroup.activeTab
     );
+  }
+
+  /** Whether lazygit's tab is the selected tab in its editor group. */
+  isVisible(): boolean {
+    return this.findTab()?.isActive ?? false;
   }
 
   show(): void {
@@ -53,14 +59,45 @@ class Lazygit {
   }
 }
 
+const partCommands: Record<Part, { hide: string; show: string }> = {
+  sideBar: {
+    hide: "workbench.action.closeSidebar",
+    show: "workbench.action.focusSideBar",
+  },
+  panel: {
+    hide: "workbench.action.closePanel",
+    show: "workbench.action.focusPanel",
+  },
+  auxiliaryBar: {
+    hide: "workbench.action.closeAuxiliaryBar",
+    show: "workbench.action.focusAuxiliaryBar",
+  },
+};
+
+const layoutCommands: LayoutCommands = {
+  hide: (part) => vscode.commands.executeCommand(partCommands[part].hide),
+  // Unlike the toggle commands, these show the part only if it is hidden, so
+  // they don't hide a part that the user has shown again in the meantime.
+  show: (part) => vscode.commands.executeCommand(partCommands[part].show),
+  focusEditor: () =>
+    vscode.commands.executeCommand("workbench.action.focusActiveEditorGroup"),
+};
+
 let lazygit: Lazygit | undefined;
+const partHider = new PartHider(layoutCommands, hideWhileShown);
 
 export function activate(context: vscode.ExtensionContext): void {
+  const updateParts = () =>
+    void partHider.update(lazygit?.isVisible() ?? false);
   context.subscriptions.push(
     vscode.commands.registerCommand(toggleCommand, toggle),
+    vscode.window.tabGroups.onDidChangeTabs(updateParts),
+    vscode.window.tabGroups.onDidChangeTabGroups(updateParts),
+    vscode.window.onDidChangeActiveTerminal(updateParts),
     vscode.window.onDidCloseTerminal((terminal) => {
       if (terminal === lazygit?.terminal) {
         lazygit = undefined;
+        void partHider.restore();
       }
     }),
   );
@@ -68,11 +105,17 @@ export function activate(context: vscode.ExtensionContext): void {
 
 export function deactivate(): void {}
 
-async function toggle(): Promise<void> {
+async function toggle(args: unknown): Promise<void> {
   if (lazygit?.isActive()) {
     await lazygit.hide();
   } else {
     void addToggleToCommandsToSkipShell();
+    // Without the keybinding's argument, the parts are hidden when lazygit's
+    // tab has become visible, using the parts that PartHider remembers.
+    const visibility = parseVisibility(args);
+    if (visibility) {
+      await partHider.rememberAndHide(visibility);
+    }
     lazygit ??= start();
     lazygit.show();
   }
@@ -90,6 +133,15 @@ function start(): Lazygit {
       isTransient: true,
     }),
   );
+}
+
+function hideWhileShown(): Record<Part, boolean> {
+  const config = vscode.workspace.getConfiguration("lazygit");
+  return {
+    sideBar: config.get("hidePrimarySideBar", true),
+    panel: config.get("hidePanel", true),
+    auxiliaryBar: config.get("hideSecondarySideBar", false),
+  };
 }
 
 function lazygitPath(): string {
