@@ -34,7 +34,18 @@
         "key": "ctrl+shift+g",
         "mac": "alt+cmd+g"
       }
-    ]
+    ],
+    "configuration": {
+      "title": "Lazygit",
+      "properties": {
+        "lazygit.path": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "Path to the lazygit executable. If empty, lazygit is looked up on `PATH`."
+        }
+      }
+    }
   },
   "scripts": {
     "vscode:prepublish": "npm run compile",

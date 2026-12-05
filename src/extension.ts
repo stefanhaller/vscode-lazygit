@@ -1,3 +1,4 @@
+import * as os from "os";
 import * as vscode from "vscode";
 
 const toggleCommand = "lazygit.toggle";
@@ -81,7 +82,7 @@ function start(): Lazygit {
   return new Lazygit(
     vscode.window.createTerminal({
       name: "lazygit",
-      shellPath: "lazygit",
+      shellPath: lazygitPath(),
       cwd: workspaceFolder()?.uri,
       location: vscode.TerminalLocation.Editor,
       // A terminal that VS Code revives after a reload is not ours anymore, so
@@ -89,6 +90,11 @@ function start(): Lazygit {
       isTransient: true,
     }),
   );
+}
+
+function lazygitPath(): string {
+  const path = vscode.workspace.getConfiguration("lazygit").get<string>("path");
+  return path ? path.replace(/^~(?=$|[/\\])/, os.homedir()) : "lazygit";
 }
 
 /** The workspace folder of the active editor, or the first one. */
