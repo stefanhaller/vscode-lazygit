@@ -1,0 +1,10 @@
+.vscode/
+src/
+out/test/
+**/*.map
+**/*.ts
+.gitignore
+.prettierignore
+.prettierrc.json
+eslint.config.mjs
+tsconfig.json

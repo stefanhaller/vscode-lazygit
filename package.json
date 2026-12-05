@@ -1,0 +1,37 @@
+{
+  "name": "lazygit",
+  "displayName": "Lazygit",
+  "description": "Use lazygit in an editor tab",
+  "version": "0.1.0",
+  "publisher": "stefanhaller",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/stefanhaller/vscode-lazygit"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./out/extension.js",
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "lint": "eslint",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "package": "vsce package"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^18.19.130",
+    "@types/vscode": "~1.85.0",
+    "@vscode/vsce": "^4.1.1",
+    "eslint": "^10.16.0",
+    "prettier": "3.10.2",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0"
+  }
+}

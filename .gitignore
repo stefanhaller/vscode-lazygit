@@ -1,0 +1,8 @@
+node_modules/
+out/
+*.vsix
+/.worktrees/
+/CLAUDE.md
+
+# Keep the launch config tracked even if a global gitignore excludes .vscode/
+!/.vscode/
