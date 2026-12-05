@@ -8,3 +8,6 @@ out/test/
 .prettierrc.json
 eslint.config.mjs
 tsconfig.json
+.vscode-test/
+.vscode-test.mjs
+out/integrationTest/

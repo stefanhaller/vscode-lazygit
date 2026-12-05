@@ -3,6 +3,7 @@ out/
 *.vsix
 /.worktrees/
 /CLAUDE.md
+.vscode-test/
 
 # Keep the launch config tracked even if a global gitignore excludes .vscode/
 !/.vscode/
