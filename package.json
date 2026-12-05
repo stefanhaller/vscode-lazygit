@@ -2,6 +2,7 @@
   "name": "lazygit",
   "displayName": "Lazygit",
   "description": "Use lazygit in an editor tab",
+  "icon": "icon.png",
   "version": "0.1.0",
   "publisher": "stefanhaller",
   "license": "MIT",
