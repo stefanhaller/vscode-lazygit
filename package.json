@@ -15,6 +15,27 @@
     "Other"
   ],
   "main": "./out/extension.js",
+  "contributes": {
+    "configurationDefaults": {
+      "terminal.integrated.commandsToSkipShell": [
+        "lazygit.toggle"
+      ]
+    },
+    "commands": [
+      {
+        "command": "lazygit.toggle",
+        "title": "Toggle",
+        "category": "Lazygit"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "lazygit.toggle",
+        "key": "ctrl+shift+g",
+        "mac": "alt+cmd+g"
+      }
+    ]
+  },
   "scripts": {
     "vscode:prepublish": "npm run compile",
     "compile": "tsc -p ./",
