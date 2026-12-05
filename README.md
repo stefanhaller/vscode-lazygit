@@ -1,0 +1,33 @@
+# Lazygit for VS Code
+
+Shows [lazygit](https://github.com/jesseduffield/lazygit) in an editor tab.
+
+Press <kbd>Cmd</kbd>+<kbd>Option</kbd>+<kbd>G</kbd> on macOS, or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> on Linux and Windows, to show lazygit, and the same key again to switch back to the editor you were in. lazygit keeps running in the background, so it appears instantly the next time. lazygit starts in the workspace folder of the active editor.
+
+## More room for lazygit
+
+While lazygit is shown, the extension hides the Primary Side Bar and the Panel. It shows them again as soon as lazygit's tab is no longer visible: when you toggle lazygit away, switch to another tab in its editor group, open a file from lazygit, or quit lazygit. Working in another editor group doesn't count, because lazygit stays visible next to it. Parts that were hidden before you showed lazygit stay hidden.
+
+To keep one of them visible, turn off `lazygit.hidePrimarySideBar` or `lazygit.hidePanel`. To hide the Secondary Side Bar as well, turn on `lazygit.hideSecondarySideBar`. It stays visible by default, because it usually shows the chat and agent sessions.
+
+If you show lazygit without the key, for example by clicking its tab or running **Lazygit: Toggle** from the command palette, the extension hides the parts that were visible the last time you used the key. When you leave lazygit, it shows these parts again, even if you have hidden one of them since.
+
+## Using a different key
+
+For technical reasons, the extension binds its key eight times instead of once. To use a different key, change all eight keybindings of **Lazygit: Toggle** in the Keyboard Shortcuts editor.
+
+## Opening files from lazygit
+
+To open files in VS Code when you press <kbd>e</kbd> in lazygit, add this to your lazygit config:
+
+```yaml
+os:
+  editPreset: vscode
+```
+
+This needs the `code` command on your `PATH`; if it isn't, run **Shell Command: Install 'code' command in PATH** from the command palette.
+
+## Settings
+
+- `lazygit.hidePrimarySideBar`, `lazygit.hidePanel`, `lazygit.hideSecondarySideBar`: whether to hide these parts while lazygit is shown. The first two are on by default.
+- `lazygit.path`: the path to the lazygit executable. If empty, lazygit is looked up on `PATH`.
