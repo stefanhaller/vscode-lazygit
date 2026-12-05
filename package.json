@@ -4,6 +4,7 @@
   "description": "Use lazygit in an editor tab",
   "version": "0.1.0",
   "publisher": "stefanhaller",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "https://github.com/stefanhaller/vscode-lazygit"
