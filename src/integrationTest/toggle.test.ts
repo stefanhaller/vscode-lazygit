@@ -65,14 +65,7 @@ describe("Toggling lazygit", () => {
     await openFile(vscode.ViewColumn.Two);
 
     await toggle();
-    /* EXPECTED:
     await waitFor(isLazygitActive, "lazygit is the active editor");
-    ACTUAL: */
-    await waitFor(
-      () => vscode.window.tabGroups.all[0].activeTab?.label === "lazygit",
-      "lazygit is the selected tab in the first group",
-    );
-    assert.equal(activeTab()?.group.viewColumn, vscode.ViewColumn.Two);
   });
 
   it("quits lazygit when it is the only editor in its group", async () => {

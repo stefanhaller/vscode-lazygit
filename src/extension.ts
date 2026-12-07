@@ -4,6 +4,18 @@ import { LayoutCommands, Part, PartHider, parseVisibility } from "./layout";
 
 const toggleCommand = "lazygit.toggle";
 
+/** The commands that activate an editor group, indexed by `viewColumn - 1`. */
+const focusGroupCommands = [
+  "workbench.action.focusFirstEditorGroup",
+  "workbench.action.focusSecondEditorGroup",
+  "workbench.action.focusThirdEditorGroup",
+  "workbench.action.focusFourthEditorGroup",
+  "workbench.action.focusFifthEditorGroup",
+  "workbench.action.focusSixthEditorGroup",
+  "workbench.action.focusSeventhEditorGroup",
+  "workbench.action.focusEighthEditorGroup",
+];
+
 class Lazygit {
   private tab: vscode.Tab | undefined;
 
@@ -23,7 +35,18 @@ class Lazygit {
     return this.findTab()?.isActive ?? false;
   }
 
-  show(): void {
+  async show(): Promise<void> {
+    // If lazygit's tab is in an editor group that doesn't have focus, showing
+    // the terminal only selects the tab in that group, so activate the group
+    // first. VS Code has commands for this for the first eight groups.
+    const group = this.findTab()?.group;
+    const focusGroupCommand =
+      group && !group.isActive
+        ? focusGroupCommands[group.viewColumn - 1]
+        : undefined;
+    if (focusGroupCommand) {
+      await vscode.commands.executeCommand(focusGroupCommand);
+    }
     this.terminal.show();
   }
 
@@ -117,7 +140,7 @@ async function toggle(args: unknown): Promise<void> {
       await partHider.rememberAndHide(visibility);
     }
     lazygit ??= start();
-    lazygit.show();
+    await lazygit.show();
   }
 }
 
