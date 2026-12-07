@@ -56,6 +56,12 @@ describe("Hiding parts of the workbench", () => {
     for (const name of hideSettings) {
       await setHideSetting(name, true);
     }
+    // Maximizing lazygit's editor group would change its size as well.
+    await lazygitConfig().update(
+      "maximizeEditorGroup",
+      false,
+      vscode.ConfigurationTarget.Global,
+    );
     sizeWithAllVisible = await editorAreaSizeWith(allVisible);
     sizeWithNoneVisible = await editorAreaSizeWith(noneVisible);
     sizeWithSideBarHidden = await editorAreaSizeWith(sideBarHidden);
@@ -68,6 +74,11 @@ describe("Hiding parts of the workbench", () => {
     for (const name of hideSettings) {
       await setHideSetting(name, undefined);
     }
+    await lazygitConfig().update(
+      "maximizeEditorGroup",
+      undefined,
+      vscode.ConfigurationTarget.Global,
+    );
     await stopUsingFakeLazygit();
   });
 

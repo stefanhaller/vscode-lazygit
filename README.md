@@ -12,6 +12,10 @@ To keep one of them visible, turn off `lazygit.hidePrimarySideBar` or `lazygit.h
 
 If you show lazygit without the key, for example by clicking its tab or running **Lazygit: Toggle** from the command palette, the extension hides the parts that were visible the last time you used the key. When you leave lazygit, it shows these parts again, even if you have hidden one of them since.
 
+If the editor area is split into several editor groups, the extension also maximizes lazygit's group, and restores the sizes of the groups when lazygit's tab is no longer visible. If you switch to another group while lazygit is shown, VS Code restores the sizes by itself, and they stay that way when you click back into lazygit. Press the key to maximize lazygit's group again. To keep the groups as they are, turn off `lazygit.maximizeEditorGroup`.
+
+VS Code doesn't let extensions see whether a group is maximized. So if lazygit's group is already maximized when lazygit appears, or if you restore the sizes yourself while lazygit is shown, the extension can do the opposite of what it should. **View: Toggle Maximize Editor Group** fixes it.
+
 ## Using a different key
 
 For technical reasons, the extension binds its key eight times instead of once. To use a different key, change all eight keybindings of **Lazygit: Toggle** in the Keyboard Shortcuts editor.
@@ -30,4 +34,5 @@ This needs the `code` command on your `PATH`; if it isn't, run **Shell Command: 
 ## Settings
 
 - `lazygit.hidePrimarySideBar`, `lazygit.hidePanel`, `lazygit.hideSecondarySideBar`: whether to hide these parts while lazygit is shown. The first two are on by default.
+- `lazygit.maximizeEditorGroup`: whether to maximize lazygit's editor group while lazygit is shown. On by default.
 - `lazygit.path`: the path to the lazygit executable. If empty, lazygit is looked up on `PATH`.

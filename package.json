@@ -138,6 +138,11 @@
           "default": false,
           "markdownDescription": "Hide the Secondary Side Bar while lazygit is shown, and show it again afterwards. Off by default, because the Secondary Side Bar usually shows the chat and agent sessions."
         },
+        "lazygit.maximizeEditorGroup": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "If the editor area is split into several editor groups, maximize lazygit's group while lazygit is shown, and restore the sizes of the groups afterwards."
+        },
         "lazygit.path": {
           "type": "string",
           "default": "",

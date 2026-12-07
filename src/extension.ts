@@ -1,6 +1,7 @@
 import * as os from "os";
 import * as vscode from "vscode";
 import { LayoutCommands, Part, PartHider, parseVisibility } from "./layout";
+import { GroupMaximizer } from "./maximize";
 
 const toggleCommand = "lazygit.toggle";
 
@@ -50,7 +51,7 @@ class Lazygit {
     this.terminal.show();
   }
 
-  private findTab(): vscode.Tab | undefined {
+  findTab(): vscode.Tab | undefined {
     // A TabInputTerminal doesn't tell which terminal it shows. So when our
     // terminal is the active terminal and the active tab shows a terminal, we
     // take that tab to be ours, and rely on the Tab object keeping its identity
@@ -108,19 +109,44 @@ const layoutCommands: LayoutCommands = {
 
 let lazygit: Lazygit | undefined;
 const partHider = new PartHider(layoutCommands, hideWhileShown);
+const groupMaximizer = new GroupMaximizer(
+  {
+    toggleMaximizedGroup: () =>
+      vscode.commands.executeCommand(
+        "workbench.action.toggleMaximizeEditorGroup",
+      ),
+    groupCount: () => vscode.window.tabGroups.all.length,
+    closesEmptyGroups: () =>
+      vscode.workspace
+        .getConfiguration("workbench.editor")
+        .get("closeEmptyGroups", true),
+  },
+  () =>
+    vscode.workspace
+      .getConfiguration("lazygit")
+      .get("maximizeEditorGroup", true),
+);
 
 export function activate(context: vscode.ExtensionContext): void {
-  const updateParts = () =>
+  const updateLayout = () => {
     void partHider.update(lazygit?.isVisible() ?? false);
+    void groupMaximizer.update(lazygit?.findTab());
+  };
   context.subscriptions.push(
     vscode.commands.registerCommand(toggleCommand, toggle),
-    vscode.window.tabGroups.onDidChangeTabs(updateParts),
-    vscode.window.tabGroups.onDidChangeTabGroups(updateParts),
-    vscode.window.onDidChangeActiveTerminal(updateParts),
+    vscode.window.tabGroups.onDidChangeTabs(updateLayout),
+    vscode.window.tabGroups.onDidChangeTabGroups(({ opened, closed }) => {
+      if (opened.length > 0 || closed.length > 0) {
+        groupMaximizer.groupsAddedOrRemoved();
+      }
+      updateLayout();
+    }),
+    vscode.window.onDidChangeActiveTerminal(updateLayout),
     vscode.window.onDidCloseTerminal((terminal) => {
       if (terminal === lazygit?.terminal) {
         lazygit = undefined;
         void partHider.restore();
+        void groupMaximizer.restore();
       }
     }),
   );
@@ -140,6 +166,7 @@ async function toggle(args: unknown): Promise<void> {
       await partHider.rememberAndHide(visibility);
     }
     lazygit ??= start();
+    groupMaximizer.requestMaximize();
     await lazygit.show();
   }
 }
