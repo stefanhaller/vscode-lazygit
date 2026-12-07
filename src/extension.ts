@@ -158,16 +158,24 @@ async function toggle(args: unknown): Promise<void> {
   if (lazygit?.isActive()) {
     await lazygit.hide();
   } else {
-    void addToggleToCommandsToSkipShell();
-    // Without the keybinding's argument, the parts are hidden when lazygit's
-    // tab has become visible, using the parts that PartHider remembers.
-    const visibility = parseVisibility(args);
-    if (visibility) {
-      await partHider.rememberAndHide(visibility);
-    }
+    await prepareToShow(args);
     lazygit ??= start();
     groupMaximizer.requestMaximize();
     await lazygit.show();
+  }
+}
+
+/**
+ * Call this right before showing lazygit, with the argument that the
+ * command's keybinding passes.
+ */
+async function prepareToShow(args: unknown): Promise<void> {
+  void addToggleToCommandsToSkipShell();
+  // Without the keybinding's argument, the parts are hidden when lazygit's
+  // tab has become visible, using the parts that PartHider remembers.
+  const visibility = parseVisibility(args);
+  if (visibility) {
+    await partHider.rememberAndHide(visibility);
   }
 }
 
