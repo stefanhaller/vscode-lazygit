@@ -17,7 +17,7 @@ const packageJson = JSON.parse(
 ) as { contributes: { keybindings: Keybinding[] } };
 
 /** The commands whose keybindings pass the visibility of the parts. */
-const commands = ["lazygit.toggle"];
+const commands = ["lazygit.toggle", "lazygit.blameLine"];
 
 /**
  * Splits a when clause into the visibility of the parts, which come last, and

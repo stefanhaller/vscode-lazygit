@@ -30,14 +30,27 @@ let filePath: string;
 
 /**
  * Makes the extension start a shell script instead of lazygit. Like lazygit,
- * it quits when it gets "q".
+ * it quits when it gets "q", and it prints its options for --help. With
+ * `blame: false`, they don't include --blame, like in older versions of
+ * lazygit.
  */
-export async function useFakeLazygit(): Promise<void> {
+export async function useFakeLazygit({ blame = true } = {}): Promise<void> {
   tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "vscode-lazygit-test-"));
   fakeLazygitPath = path.join(tempDir, "lazygit");
-  fs.writeFileSync(fakeLazygitPath, "#!/bin/sh\nread -r _\n", { mode: 0o755 });
+  const option = blame ? "-b --blame" : "-h --help";
+  fs.writeFileSync(
+    fakeLazygitPath,
+    `#!/bin/sh
+if [ "$1" = --help ]; then
+  printf '%s\\n' "${option}" >&2
+  exit
+fi
+read -r _
+`,
+    { mode: 0o755 },
+  );
   filePath = path.join(tempDir, "file.txt");
-  fs.writeFileSync(filePath, "hello\n");
+  fs.writeFileSync(filePath, "line 1\nline 2\nline 3\n");
   await lazygitConfig().update(
     "path",
     fakeLazygitPath,
@@ -76,6 +89,18 @@ export function createOtherTerminal(
 export async function toggle(visible?: Visibility): Promise<void> {
   await vscode.commands.executeCommand(
     "lazygit.toggle",
+    keybindingArgs(visible),
+  );
+}
+
+/**
+ * Runs the command that blames a line. With `visible`, it gets the argument
+ * that the keybinding would pass; without, it runs as if from the command
+ * palette.
+ */
+export async function blameLine(visible?: Visibility): Promise<void> {
+  await vscode.commands.executeCommand(
+    "lazygit.blameLine",
     keybindingArgs(visible),
   );
 }
@@ -122,8 +147,10 @@ export function isFileActive(): boolean {
   );
 }
 
-export async function openFile(viewColumn?: vscode.ViewColumn): Promise<void> {
-  await vscode.window.showTextDocument(vscode.Uri.file(filePath), {
+export async function openFile(
+  viewColumn?: vscode.ViewColumn,
+): Promise<vscode.TextEditor> {
+  return vscode.window.showTextDocument(vscode.Uri.file(filePath), {
     viewColumn,
   });
 }

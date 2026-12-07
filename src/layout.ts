@@ -10,10 +10,11 @@ export type Visibility = Record<Part, boolean>;
 
 /**
  * Extensions can't ask VS Code which parts are visible, but keybindings can
- * check this in their `when` clauses. So the toggle command's keybindings pass
- * the values of the `sideBarVisible`, `panelVisible` and `auxiliaryBarVisible`
- * context keys as the command's argument. When the command is run in another
- * way, for example from the command palette, the argument is missing.
+ * check this in their `when` clauses. So the keybindings of the extension's
+ * commands pass the values of the `sideBarVisible`, `panelVisible` and
+ * `auxiliaryBarVisible` context keys as the command's argument. When the
+ * command is run in another way, for example from the command palette, the
+ * argument is missing.
  */
 export function parseVisibility(args: unknown): Visibility | undefined {
   if (typeof args !== "object" || args === null) {
@@ -56,6 +57,7 @@ export class PartHider {
     auxiliaryBar: false,
   };
   private lazygitWasVisible = false;
+  private replacingLazygit = false;
   // Hiding or showing the parts takes several commands. Run the operations one
   // after the other, so that their commands don't interleave.
   private queue: Promise<void> = Promise.resolve();
@@ -67,9 +69,9 @@ export class PartHider {
   ) {}
 
   /**
-   * Call this right before the toggle key shows lazygit, with the visibility
-   * that its keybinding passes. Hides the visible parts, and remembers them
-   * for when lazygit's tab becomes visible in another way.
+   * Call this right before a key shows lazygit, with the visibility that its
+   * keybinding passes. Hides the visible parts, and remembers them for when
+   * lazygit's tab becomes visible in another way.
    */
   rememberAndHide(visibility: Visibility): Promise<void> {
     // The keybinding passes the parts that were visible when the key was
@@ -86,8 +88,25 @@ export class PartHider {
     return this.hide(partsToHide(visibleNow, this.hideWhileShown()));
   }
 
+  /**
+   * Call this when a new lazygit replaces the running one. VS Code shows the
+   * new lazygit's tab a moment before the extension can tell that the tab is
+   * lazygit's, so keep the parts hidden until the new tab is visible. Showing
+   * them for a moment would resize the new terminal while it starts, and VS
+   * Code then sometimes shows only the top part of it.
+   */
+  lazygitReplaced(): void {
+    this.replacingLazygit = true;
+  }
+
   /** Call this whenever lazygit's tab may have become visible or hidden. */
   update(lazygitVisible: boolean): Promise<void> {
+    if (this.replacingLazygit) {
+      if (!lazygitVisible) {
+        return Promise.resolve();
+      }
+      this.replacingLazygit = false;
+    }
     if (lazygitVisible === this.lazygitWasVisible) {
       return Promise.resolve();
     }
@@ -95,10 +114,9 @@ export class PartHider {
     if (!lazygitVisible) {
       return this.restore();
     }
-    // If the tab became visible in another way than with the toggle key, we
-    // don't know which parts are visible. The parts that were visible when
-    // the key was last used are the best guess. After the key, they are
-    // hidden already.
+    // If the tab became visible in another way than with a key, we don't know
+    // which parts are visible. The parts that were visible when a key was last
+    // used are the best guess. After a key, they are hidden already.
     return this.hide(
       partsToHide(this.rememberedVisibility, this.hideWhileShown()).filter(
         (part) => !this.hiddenParts.has(part),
@@ -111,6 +129,7 @@ export class PartHider {
     const partsToShow = [...this.hiddenParts];
     this.hiddenParts.clear();
     this.lazygitWasVisible = false;
+    this.replacingLazygit = false;
     if (partsToShow.length === 0) {
       return Promise.resolve();
     }

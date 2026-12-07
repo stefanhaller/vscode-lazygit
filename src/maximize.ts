@@ -44,9 +44,9 @@ export class GroupMaximizer {
   ) {}
 
   /**
-   * Call this when the toggle command shows lazygit. lazygit's group is then
-   * maximized even if lazygit's tab was visible before, in a group that didn't
-   * have focus.
+   * Call this when a command shows lazygit. lazygit's group is then maximized
+   * even if lazygit's tab was visible before, in a group that didn't have
+   * focus.
    */
   requestMaximize(): void {
     this.maximizeRequested = true;

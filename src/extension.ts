@@ -1,9 +1,12 @@
+import { execFile } from "child_process";
 import * as os from "os";
+import { promisify } from "util";
 import * as vscode from "vscode";
 import { LayoutCommands, Part, PartHider, parseVisibility } from "./layout";
 import { GroupMaximizer } from "./maximize";
 
 const toggleCommand = "lazygit.toggle";
+const blameLineCommand = "lazygit.blameLine";
 
 /** The commands that activate an editor group, indexed by `viewColumn - 1`. */
 const focusGroupCommands = [
@@ -134,6 +137,7 @@ export function activate(context: vscode.ExtensionContext): void {
   };
   context.subscriptions.push(
     vscode.commands.registerCommand(toggleCommand, toggle),
+    vscode.commands.registerCommand(blameLineCommand, blameLine),
     vscode.window.tabGroups.onDidChangeTabs(updateLayout),
     vscode.window.tabGroups.onDidChangeTabGroups(({ opened, closed }) => {
       if (opened.length > 0 || closed.length > 0) {
@@ -166,6 +170,52 @@ async function toggle(args: unknown): Promise<void> {
 }
 
 /**
+ * Shows lazygit with the commit that last changed the selected line of the
+ * active editor. Of several selected lines, it takes the first one.
+ */
+async function blameLine(args: unknown): Promise<void> {
+  const editor = vscode.window.activeTextEditor;
+  if (editor?.document.uri.scheme !== "file") {
+    void vscode.window.showErrorMessage(
+      "Lazygit can only blame lines of files on disk.",
+    );
+    return;
+  }
+  // VS Code counts lines from 0, lazygit from 1.
+  const line = editor.selection.start.line + 1;
+  const blameArg = `--blame=${editor.document.uri.fsPath}:${line}`;
+
+  const path = lazygitPath();
+  let supported: boolean;
+  try {
+    supported = await supportsBlame(path);
+  } catch (error) {
+    void vscode.window.showErrorMessage(
+      `Couldn't run lazygit: ${error instanceof Error ? error.message : String(error)}`,
+    );
+    return;
+  }
+  if (!supported) {
+    void vscode.window.showErrorMessage(
+      `${path} doesn't have the --blame option. Please update lazygit.`,
+    );
+    return;
+  }
+
+  await prepareToShow(args);
+  // A running lazygit can't be told to blame a line, so replace it with a new
+  // one in the same editor group.
+  const running = lazygit;
+  if (running) {
+    partHider.lazygitReplaced();
+  }
+  lazygit = start([blameArg], running?.findTab()?.group.viewColumn);
+  running?.terminal.dispose();
+  groupMaximizer.requestMaximize();
+  await lazygit.show();
+}
+
+/**
  * Call this right before showing lazygit, with the argument that the
  * command's keybinding passes.
  */
@@ -179,17 +229,24 @@ async function prepareToShow(args: unknown): Promise<void> {
   }
 }
 
-function start(): Lazygit {
+/**
+ * Starts lazygit in a new tab of the given editor group, or of the active one.
+ */
+function start(args?: string[], viewColumn?: vscode.ViewColumn): Lazygit {
   return new Lazygit(
     vscode.window.createTerminal({
       name: "lazygit",
       shellPath: lazygitPath(),
+      shellArgs: args,
       cwd: workspaceFolder()?.uri,
       // With this variable, lazygit waits for a key before it quits with an
       // error, so that the tab stays open until the user has read the message.
       // Versions of lazygit that don't know the variable ignore it.
       env: { LAZYGIT_PAUSE_ON_ERROR: "1" },
-      location: vscode.TerminalLocation.Editor,
+      location:
+        viewColumn !== undefined
+          ? { viewColumn }
+          : vscode.TerminalLocation.Editor,
       // A terminal that VS Code revives after a reload is not ours anymore, so
       // toggling would start a second lazygit.
       isTransient: true,
@@ -209,6 +266,12 @@ function hideWhileShown(): Record<Part, boolean> {
 function lazygitPath(): string {
   const path = vscode.workspace.getConfiguration("lazygit").get<string>("path");
   return path ? path.replace(/^~(?=$|[/\\])/, os.homedir()) : "lazygit";
+}
+
+/** Whether lazygit has the --blame option. */
+async function supportsBlame(path: string): Promise<boolean> {
+  const { stdout, stderr } = await promisify(execFile)(path, ["--help"]);
+  return /--blame\b/.test(stdout + stderr);
 }
 
 /** The workspace folder of the active editor, or the first one. */
