@@ -76,11 +76,18 @@ export function createOtherTerminal(
 export async function toggle(visible?: Visibility): Promise<void> {
   await vscode.commands.executeCommand(
     "lazygit.toggle",
+    keybindingArgs(visible),
+  );
+}
+
+/** The argument that a keybinding passes when the given parts are visible. */
+function keybindingArgs(visible?: Visibility): unknown {
+  return (
     visible && {
       sideBarVisible: visible.sideBar,
       panelVisible: visible.panel,
       auxiliaryBarVisible: visible.auxiliaryBar,
-    },
+    }
   );
 }
 
