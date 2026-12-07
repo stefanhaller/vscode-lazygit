@@ -177,6 +177,10 @@ function start(): Lazygit {
       name: "lazygit",
       shellPath: lazygitPath(),
       cwd: workspaceFolder()?.uri,
+      // With this variable, lazygit waits for a key before it quits with an
+      // error, so that the tab stays open until the user has read the message.
+      // Versions of lazygit that don't know the variable ignore it.
+      env: { LAZYGIT_PAUSE_ON_ERROR: "1" },
       location: vscode.TerminalLocation.Editor,
       // A terminal that VS Code revives after a reload is not ours anymore, so
       // toggling would start a second lazygit.
