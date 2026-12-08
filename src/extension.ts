@@ -1,5 +1,7 @@
 import { execFile } from "child_process";
+import * as fs from "fs";
 import * as os from "os";
+import { join } from "path";
 import { promisify } from "util";
 import * as vscode from "vscode";
 import { LayoutCommands, Part, PartHider, parseVisibility } from "./layout";
@@ -23,7 +25,14 @@ const focusGroupCommands = [
 class Lazygit {
   private tab: vscode.Tab | undefined;
 
-  constructor(readonly terminal: vscode.Terminal) {}
+  /**
+   * `socket` is the path of the socket at which lazygit listens for requests,
+   * or undefined if it doesn't listen.
+   */
+  constructor(
+    readonly terminal: vscode.Terminal,
+    readonly socket?: string,
+  ) {}
 
   /** Whether lazygit's tab is the active tab of the active editor group. */
   isActive(): boolean {
@@ -156,14 +165,23 @@ export function activate(context: vscode.ExtensionContext): void {
   );
 }
 
-export function deactivate(): void {}
+export function deactivate(): void {
+  removeSocketDir();
+}
 
 async function toggle(args: unknown): Promise<void> {
   if (lazygit?.isActive()) {
     await lazygit.hide();
   } else {
     await prepareToShow(args);
-    lazygit ??= start();
+    if (!lazygit) {
+      // If lazygit can't run, its terminal shows why.
+      const options = await helpOptions(lazygitPath()).catch(
+        () => new Set<string>(),
+      );
+      // Another command may have started lazygit in the meantime.
+      lazygit ??= start({ listen: options.has("--listen") });
+    }
     groupMaximizer.requestMaximize();
     await lazygit.show();
   }
@@ -202,8 +220,17 @@ async function blameLine(args: unknown): Promise<void> {
     return;
   }
 
+  // If lazygit.path names another lazygit than the running one, it may not
+  // have --server.
+  if (
+    options.has("--server") &&
+    (await blameInRunningLazygit(path, blameArg, args))
+  ) {
+    return;
+  }
+
   await prepareToShow(args);
-  // A running lazygit can't be told to blame a line, so replace it with a new
+  // If lazygit runs, but can't be told to blame a line, replace it with a new
   // one in the same editor group.
   const running = lazygit;
   if (running) {
@@ -211,11 +238,76 @@ async function blameLine(args: unknown): Promise<void> {
   }
   lazygit = start({
     args: [blameArg],
+    listen: options.has("--listen"),
     viewColumn: running?.findTab()?.group.viewColumn,
   });
   running?.terminal.dispose();
   groupMaximizer.requestMaximize();
   await lazygit.show();
+}
+
+/**
+ * Asks the running lazygit to blame the line that `blameArg`, a --blame
+ * option, names, and shows lazygit if it does. If it rejects the request, for
+ * example because a popup is open in it, this shows why. Returns false if no
+ * lazygit listens for requests.
+ */
+async function blameInRunningLazygit(
+  path: string,
+  blameArg: string,
+  args: unknown,
+): Promise<boolean> {
+  const running = lazygit;
+  if (running?.socket === undefined) {
+    return false;
+  }
+  const answer = await sendRequest(path, running.socket, [blameArg]);
+  switch (answer.kind) {
+    case "accepted":
+      await prepareToShow(args);
+      groupMaximizer.requestMaximize();
+      await running.show();
+      return true;
+    case "rejected":
+      void vscode.window.showErrorMessage(answer.reason);
+      return true;
+    case "notListening":
+      // For example, lazygit waits for a key after an error.
+      return false;
+  }
+}
+
+/** The exit code of `lazygit --server` if no lazygit listens at the socket. */
+const notListeningExitCode = 3;
+
+type Answer =
+  | { kind: "accepted" }
+  | { kind: "rejected"; reason: string }
+  | { kind: "notListening" };
+
+/**
+ * Sends a request to the lazygit that listens at `socket`, by running lazygit
+ * with --server and `args`, which say what to do.
+ */
+async function sendRequest(
+  path: string,
+  socket: string,
+  args: string[],
+): Promise<Answer> {
+  try {
+    await promisify(execFile)(path, [`--server=${socket}`, ...args]);
+    return { kind: "accepted" };
+  } catch (error) {
+    const { code, stderr } = error as { code?: unknown; stderr?: string };
+    if (code === notListeningExitCode) {
+      return { kind: "notListening" };
+    }
+    // lazygit prints why it rejected the request.
+    return {
+      kind: "rejected",
+      reason: stderr?.trim() || (error as Error).message,
+    };
+  }
 }
 
 /**
@@ -234,16 +326,23 @@ async function prepareToShow(args: unknown): Promise<void> {
 
 /**
  * Starts lazygit in a new tab of the given editor group, or of the active one.
+ * With `listen`, lazygit listens for requests from other lazygit processes.
  */
 function start({
-  args,
+  args = [],
+  listen,
   viewColumn,
-}: { args?: string[]; viewColumn?: vscode.ViewColumn } = {}): Lazygit {
+}: {
+  args?: string[];
+  listen: boolean;
+  viewColumn?: vscode.ViewColumn;
+}): Lazygit {
+  const socket = listen ? newSocketPath() : undefined;
   return new Lazygit(
     vscode.window.createTerminal({
       name: "lazygit",
       shellPath: lazygitPath(),
-      shellArgs: args,
+      shellArgs: socket !== undefined ? [...args, `--listen=${socket}`] : args,
       cwd: workspaceFolder()?.uri,
       // With this variable, lazygit waits for a key before it quits with an
       // error, so that the tab stays open until the user has read the message.
@@ -257,7 +356,38 @@ function start({
       // toggling would start a second lazygit.
       isTransient: true,
     }),
+    socket,
   );
+}
+
+/**
+ * The directory with the socket of the lazygit that was started last. lazygit
+ * removes its socket when it quits, but not when VS Code closes its terminal.
+ * So the extension removes the directory when it starts the next lazygit, and
+ * when it is deactivated.
+ */
+let socketDir: string | undefined;
+
+/**
+ * Returns the path of a socket at which a new lazygit can listen for requests.
+ * Each lazygit gets a new directory for its socket, so that a lazygit that the
+ * new one replaces doesn't remove the new one's socket when it quits. Only the
+ * user can access the directory, so other users can't send requests. It is in
+ * the system's temp directory, because the path of a socket can't be longer
+ * than about 100 bytes; the paths of the extension's storage directories are
+ * longer.
+ */
+function newSocketPath(): string {
+  removeSocketDir();
+  socketDir = fs.mkdtempSync(join(os.tmpdir(), "vscode-lazygit-"));
+  return join(socketDir, "socket");
+}
+
+function removeSocketDir(): void {
+  if (socketDir !== undefined) {
+    fs.rmSync(socketDir, { recursive: true, force: true });
+    socketDir = undefined;
+  }
 }
 
 function hideWhileShown(): Record<Part, boolean> {

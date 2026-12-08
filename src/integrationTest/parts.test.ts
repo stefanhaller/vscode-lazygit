@@ -100,6 +100,20 @@ describe("Hiding parts of the workbench", () => {
     await waitForSize(lazygitTerminal(), sizeWithNoneVisible);
   });
 
+  it("hides the visible parts when a running lazygit blames a line", async () => {
+    await setVisibleParts(sideBarHidden);
+    await showLazygit(sideBarHidden);
+    await toggle(noneVisible);
+    await waitFor(isFileActive, "the file is the active editor");
+    // Without the key's argument, the extension would hide the parts that it
+    // remembers from the last key press, and leave the side bar visible.
+    await setVisibleParts(allVisible);
+
+    await blameLine(allVisible);
+    await waitFor(isLazygitActive, "lazygit is the active editor");
+    await waitForSize(lazygitTerminal(), sizeWithNoneVisible);
+  });
+
   it("shows them again when switching to another editor", async () => {
     await showLazygit(allVisible);
     await waitForSize(lazygitTerminal(), sizeWithNoneVisible);

@@ -32,23 +32,32 @@ let filePath: string;
  * Makes the extension start a shell script instead of lazygit. Like lazygit,
  * it quits when it gets "q", and it prints its options for --help. These are
  * `options`; tests leave out newer ones to act like older versions of lazygit.
+ * When the extension sends a request with --server, the script saves its
+ * arguments for sentRequest, and answers as answerRequests says.
  */
 export async function useFakeLazygit({
-  options = ["--blame"],
+  options = ["--blame", "--listen", "--server"],
 } = {}): Promise<void> {
   tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "vscode-lazygit-test-"));
   fakeLazygitPath = path.join(tempDir, "lazygit");
   fs.writeFileSync(
     fakeLazygitPath,
     `#!/bin/sh
-if [ "$1" = --help ]; then
+case "$1" in
+--help)
   printf '%s\\n' ${options.join(" ")} >&2
   exit
-fi
+  ;;
+--server=*)
+  printf '%s\\n' "$@" >"${requestPath()}"
+  { read -r code; cat >&2; exit "$code"; } <"${answerPath()}"
+  ;;
+esac
 read -r _
 `,
     { mode: 0o755 },
   );
+  answerRequests(0);
   filePath = path.join(tempDir, "file.txt");
   fs.writeFileSync(filePath, "line 1\nline 2\nline 3\n");
   await lazygitConfig().update(
@@ -65,6 +74,27 @@ export async function stopUsingFakeLazygit(): Promise<void> {
     vscode.ConfigurationTarget.Global,
   );
   fs.rmSync(tempDir, { recursive: true, force: true });
+}
+
+/**
+ * Sets how the fake lazygit answers the requests that the extension sends with
+ * --server: with the exit code, and with the message on stderr.
+ */
+export function answerRequests(exitCode: number, message = ""): void {
+  fs.writeFileSync(answerPath(), `${exitCode}\n${message}`);
+}
+
+/** The arguments of the last request that the extension sent with --server. */
+export function sentRequest(): string[] {
+  return fs.readFileSync(requestPath(), "utf8").trimEnd().split("\n");
+}
+
+function requestPath(): string {
+  return path.join(tempDir, "request");
+}
+
+function answerPath(): string {
+  return path.join(tempDir, "answer");
 }
 
 export function lazygitConfig(): vscode.WorkspaceConfiguration {
