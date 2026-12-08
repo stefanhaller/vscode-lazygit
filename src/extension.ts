@@ -209,7 +209,10 @@ async function blameLine(args: unknown): Promise<void> {
   if (running) {
     partHider.lazygitReplaced();
   }
-  lazygit = start([blameArg], running?.findTab()?.group.viewColumn);
+  lazygit = start({
+    args: [blameArg],
+    viewColumn: running?.findTab()?.group.viewColumn,
+  });
   running?.terminal.dispose();
   groupMaximizer.requestMaximize();
   await lazygit.show();
@@ -232,7 +235,10 @@ async function prepareToShow(args: unknown): Promise<void> {
 /**
  * Starts lazygit in a new tab of the given editor group, or of the active one.
  */
-function start(args?: string[], viewColumn?: vscode.ViewColumn): Lazygit {
+function start({
+  args,
+  viewColumn,
+}: { args?: string[]; viewColumn?: vscode.ViewColumn } = {}): Lazygit {
   return new Lazygit(
     vscode.window.createTerminal({
       name: "lazygit",
