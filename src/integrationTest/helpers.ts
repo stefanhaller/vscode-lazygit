@@ -108,8 +108,18 @@ export function isLazygitActive(): boolean {
   );
 }
 
+/**
+ * Whether a file is the active editor. VS Code updates
+ * `vscode.window.activeTextEditor` a moment after the active tab, and the
+ * extension reads the former, so check both.
+ */
 export function isFileActive(): boolean {
-  return activeTab()?.input instanceof vscode.TabInputText;
+  const input = activeTab()?.input;
+  return (
+    input instanceof vscode.TabInputText &&
+    vscode.window.activeTextEditor?.document.uri.toString() ===
+      input.uri.toString()
+  );
 }
 
 export async function openFile(viewColumn?: vscode.ViewColumn): Promise<void> {
