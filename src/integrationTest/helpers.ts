@@ -30,19 +30,19 @@ let filePath: string;
 
 /**
  * Makes the extension start a shell script instead of lazygit. Like lazygit,
- * it quits when it gets "q", and it prints its options for --help. With
- * `blame: false`, they don't include --blame, like in older versions of
- * lazygit.
+ * it quits when it gets "q", and it prints its options for --help. These are
+ * `options`; tests leave out newer ones to act like older versions of lazygit.
  */
-export async function useFakeLazygit({ blame = true } = {}): Promise<void> {
+export async function useFakeLazygit({
+  options = ["--blame"],
+} = {}): Promise<void> {
   tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "vscode-lazygit-test-"));
   fakeLazygitPath = path.join(tempDir, "lazygit");
-  const option = blame ? "-b --blame" : "-h --help";
   fs.writeFileSync(
     fakeLazygitPath,
     `#!/bin/sh
 if [ "$1" = --help ]; then
-  printf '%s\\n' "${option}" >&2
+  printf '%s\\n' ${options.join(" ")} >&2
   exit
 fi
 read -r _

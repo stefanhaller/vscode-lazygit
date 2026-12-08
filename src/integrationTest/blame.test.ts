@@ -71,7 +71,7 @@ describe("Blaming a line", () => {
 });
 
 describe("Blaming a line with a lazygit that doesn't have --blame", () => {
-  before(() => useFakeLazygit({ blame: false }));
+  before(() => useFakeLazygit({ options: [] }));
   after(stopUsingFakeLazygit);
   afterEach(closeEverything);
 
