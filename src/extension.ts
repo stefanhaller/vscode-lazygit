@@ -186,16 +186,16 @@ async function blameLine(args: unknown): Promise<void> {
   const blameArg = `--blame=${editor.document.uri.fsPath}:${line}`;
 
   const path = lazygitPath();
-  let supported: boolean;
+  let options: Set<string>;
   try {
-    supported = await supportsBlame(path);
+    options = await helpOptions(path);
   } catch (error) {
     void vscode.window.showErrorMessage(
       `Couldn't run lazygit: ${error instanceof Error ? error.message : String(error)}`,
     );
     return;
   }
-  if (!supported) {
+  if (!options.has("--blame")) {
     void vscode.window.showErrorMessage(
       `${path} doesn't have the --blame option. Please update lazygit.`,
     );
@@ -268,10 +268,10 @@ function lazygitPath(): string {
   return path ? path.replace(/^~(?=$|[/\\])/, os.homedir()) : "lazygit";
 }
 
-/** Whether lazygit has the --blame option. */
-async function supportsBlame(path: string): Promise<boolean> {
+/** The options that `lazygit --help` lists, such as `--blame`. */
+async function helpOptions(path: string): Promise<Set<string>> {
   const { stdout, stderr } = await promisify(execFile)(path, ["--help"]);
-  return /--blame\b/.test(stdout + stderr);
+  return new Set((stdout + stderr).match(/--[\w-]+/g));
 }
 
 /** The workspace folder of the active editor, or the first one. */
