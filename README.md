@@ -32,17 +32,6 @@ VS Code doesn't let extensions see whether a group is maximized. So if lazygit's
 
 For technical reasons, the extension binds each of its keys eight times instead of once. To use a different key, change all eight keybindings of **Lazygit: Toggle**, **Lazygit: Blame Line** or **Lazygit: Show File History** in the Keyboard Shortcuts editor.
 
-## Opening files from lazygit
-
-To open files in VS Code when you press <kbd>e</kbd> in lazygit, add this to your lazygit config:
-
-```yaml
-os:
-  editPreset: vscode
-```
-
-This needs the `code` command on your `PATH`; if it isn't, run **Shell Command: Install 'code' command in PATH** from the command palette.
-
 ## Settings
 
 - `lazygit.hidePrimarySideBar`, `lazygit.hidePanel`, `lazygit.hideSecondarySideBar`: whether to hide these parts while lazygit is shown. The first two are on by default.

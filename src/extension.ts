@@ -7,6 +7,8 @@ import * as vscode from "vscode";
 import { LayoutCommands, Part, PartHider, parseVisibility } from "./layout";
 import { GroupMaximizer } from "./maximize";
 import {
+  baseConfig,
+  baseConfigVariable,
   overrideConfig,
   overrideConfigVariable,
   terminalDrawsBranchSymbols,
@@ -150,6 +152,12 @@ export function activate(context: vscode.ExtensionContext): void {
     void partHider.update(lazygit?.isVisible() ?? false);
     void groupMaximizer.update(lazygit?.findTab());
   };
+  passConfigFile(
+    context,
+    baseConfigVariable,
+    "base-config.yml",
+    baseConfig(vscode.env.uriScheme),
+  );
   updateOverrideConfig(context);
   context.subscriptions.push(
     vscode.commands.registerCommand(toggleCommand, toggle),

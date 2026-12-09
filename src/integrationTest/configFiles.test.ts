@@ -1,7 +1,8 @@
+import * as assert from "node:assert/strict";
 import * as fs from "node:fs";
 import { after, afterEach, describe } from "mocha";
 import * as vscode from "vscode";
-import { overrideConfig } from "../configFiles";
+import { baseConfig, overrideConfig } from "../configFiles";
 import {
   before,
   closeEverything,
@@ -49,6 +50,21 @@ async function withTerminalSetting(
     await config.update(name, undefined, vscode.ConfigurationTarget.Global);
   }
 }
+
+describe("The base config file", () => {
+  before(useFakeLazygit);
+  after(stopUsingFakeLazygit);
+  afterEach(closeEverything);
+
+  it("asks lazygit to open files in VS Code", async () => {
+    await showLazygit();
+    const file = await environmentVariable(
+      lazygitTerminal(),
+      "LG_BASE_CONFIG_FILE",
+    );
+    assert.equal(fs.readFileSync(file, "utf8"), baseConfig("vscode"));
+  });
+});
 
 describe("The override config file", () => {
   before(useFakeLazygit);
