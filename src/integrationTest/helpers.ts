@@ -33,7 +33,8 @@ let filePath: string;
  * it quits when it gets "q", and it prints its options for --help. These are
  * `options`; tests leave out newer ones to act like older versions of lazygit.
  * When the extension sends a request with --server, the script saves its
- * arguments for sentRequest, and answers as answerRequests says.
+ * arguments for sentRequest, and answers as answerRequests says. When it
+ * starts in a terminal, it saves its environment for environmentVariable.
  */
 export async function useFakeLazygit({
   options = ["--blame", "--filter", "--listen", "--server"],
@@ -53,6 +54,8 @@ case "$1" in
   { read -r code; cat >&2; exit "$code"; } <"${answerPath()}"
   ;;
 esac
+env -0 >"${environmentPath("$$")}.tmp"
+mv "${environmentPath("$$")}.tmp" "${environmentPath("$$")}"
 read -r _
 `,
     { mode: 0o755 },
@@ -87,6 +90,33 @@ export function answerRequests(exitCode: number, message = ""): void {
 /** The arguments of the last request that the extension sent with --server. */
 export function sentRequest(): string[] {
   return fs.readFileSync(requestPath(), "utf8").trimEnd().split("\n");
+}
+
+/**
+ * The value of the environment variable `name` of the fake lazygit that runs in
+ * a terminal, or "" if the variable isn't set.
+ */
+export async function environmentVariable(
+  terminal: vscode.Terminal | undefined,
+  name: string,
+): Promise<string> {
+  assert.ok(terminal, "the terminal is running");
+  const file = environmentPath(String(await terminal.processId));
+  await waitFor(() => fs.existsSync(file), "the fake lazygit has started");
+  const prefix = `${name}=`;
+  const entry = fs
+    .readFileSync(file, "utf8")
+    .split("\0")
+    .find((line) => line.startsWith(prefix));
+  return entry?.slice(prefix.length) ?? "";
+}
+
+/**
+ * The file in which the fake lazygit with process ID `pid` saves its
+ * environment.
+ */
+function environmentPath(pid: string): string {
+  return path.join(tempDir, `environment-${pid}`);
 }
 
 function requestPath(): string {

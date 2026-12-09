@@ -1,11 +1,16 @@
 import { execFile } from "child_process";
 import * as fs from "fs";
 import * as os from "os";
-import { join } from "path";
+import { dirname, join } from "path";
 import { promisify } from "util";
 import * as vscode from "vscode";
 import { LayoutCommands, Part, PartHider, parseVisibility } from "./layout";
 import { GroupMaximizer } from "./maximize";
+import {
+  overrideConfig,
+  overrideConfigVariable,
+  terminalDrawsBranchSymbols,
+} from "./configFiles";
 
 const toggleCommand = "lazygit.toggle";
 const blameLineCommand = "lazygit.blameLine";
@@ -145,6 +150,7 @@ export function activate(context: vscode.ExtensionContext): void {
     void partHider.update(lazygit?.isVisible() ?? false);
     void groupMaximizer.update(lazygit?.findTab());
   };
+  updateOverrideConfig(context);
   context.subscriptions.push(
     vscode.commands.registerCommand(toggleCommand, toggle),
     vscode.commands.registerCommand(blameLineCommand, blameLine),
@@ -162,6 +168,14 @@ export function activate(context: vscode.ExtensionContext): void {
         lazygit = undefined;
         void partHider.restore();
         void groupMaximizer.restore();
+      }
+    }),
+    vscode.workspace.onDidChangeConfiguration((event) => {
+      if (
+        event.affectsConfiguration("terminal.integrated.gpuAcceleration") ||
+        event.affectsConfiguration("terminal.integrated.customGlyphs")
+      ) {
+        updateOverrideConfig(context);
       }
     }),
   );
@@ -446,6 +460,84 @@ function removeSocketDir(): void {
     fs.rmSync(socketDir, { recursive: true, force: true });
     socketDir = undefined;
   }
+}
+
+/**
+ * Writes the config file that lazygit loads after all other config files. Its
+ * content depends on the terminal settings, so call this again when they
+ * change.
+ */
+function updateOverrideConfig(context: vscode.ExtensionContext): void {
+  const config = vscode.workspace.getConfiguration("terminal.integrated");
+  passConfigFile(
+    context,
+    overrideConfigVariable,
+    "override-config.yml",
+    overrideConfig(
+      terminalDrawsBranchSymbols(
+        vscode.version,
+        config.get("gpuAcceleration"),
+        config.get("customGlyphs"),
+      ),
+    ),
+  );
+}
+
+/**
+ * Writes a config file for lazygit with the name `name` and the content
+ * `content`, and points the environment variable `variable` at it in VS
+ * Code's terminals. This way, the file also applies to a lazygit that the user
+ * starts in a terminal. When the file changes, a running lazygit reads it again
+ * as soon as its terminal gets the focus.
+ *
+ * VS Code keeps the variable for each workspace, and the settings that decide
+ * the file's content can differ between workspaces. So each workspace has
+ * files of its own. Windows without a workspace share them; they have no
+ * workspace settings that could make them differ.
+ */
+function passConfigFile(
+  context: vscode.ExtensionContext,
+  variable: string,
+  name: string,
+  content: string,
+): void {
+  const collection = context.environmentVariableCollection;
+  const file = join(
+    (context.storageUri ?? context.globalStorageUri).fsPath,
+    name,
+  );
+  try {
+    writeIfChanged(file, content);
+  } catch {
+    // lazygit exits with an error if the file doesn't exist.
+    collection.delete(variable);
+    return;
+  }
+  // This replaces a list of files that the variable may hold already, but it
+  // is hardly ever set in VS Code's environment. Appending to it would need a
+  // comma before our file, and if the variable isn't set, lazygit fails on the
+  // empty entry before the comma.
+  collection.replace(variable, file);
+}
+
+/**
+ * Writes `content` to `file`, unless the file has it already: lazygit reloads
+ * its config whenever a config file changes. The new content replaces the file
+ * in one step, so that a lazygit that reads the file meanwhile doesn't get
+ * only part of it.
+ */
+function writeIfChanged(file: string, content: string): void {
+  try {
+    if (fs.readFileSync(file, "utf8") === content) {
+      return;
+    }
+  } catch {
+    // The file doesn't exist yet.
+  }
+  fs.mkdirSync(dirname(file), { recursive: true });
+  const tempFile = `${file}.tmp`;
+  fs.writeFileSync(tempFile, content);
+  fs.renameSync(tempFile, file);
 }
 
 function hideWhileShown(): Record<Part, boolean> {
