@@ -201,8 +201,24 @@ async function blameLine(args: unknown): Promise<void> {
   }
   // VS Code counts lines from 0, lazygit from 1.
   const line = editor.selection.start.line + 1;
-  const blameArg = `--blame=${editor.document.uri.fsPath}:${line}`;
+  await showWithOption(
+    "--blame",
+    `${editor.document.uri.fsPath}:${line}`,
+    args,
+  );
+}
 
+/**
+ * Shows lazygit with what the option `name`, such as --blame, asks for, with
+ * `value` as its value. A running lazygit is asked to do it, if it can be;
+ * otherwise a new lazygit starts with the option.
+ */
+async function showWithOption(
+  name: string,
+  value: string,
+  args: unknown,
+): Promise<void> {
+  const arg = `${name}=${value}`;
   const path = lazygitPath();
   let options: Set<string>;
   try {
@@ -213,9 +229,9 @@ async function blameLine(args: unknown): Promise<void> {
     );
     return;
   }
-  if (!options.has("--blame")) {
+  if (!options.has(name)) {
     void vscode.window.showErrorMessage(
-      `${path} doesn't have the --blame option. Please update lazygit.`,
+      `${path} doesn't have the ${name} option. Please update lazygit.`,
     );
     return;
   }
@@ -224,20 +240,20 @@ async function blameLine(args: unknown): Promise<void> {
   // have --server.
   if (
     options.has("--server") &&
-    (await blameInRunningLazygit(path, blameArg, args))
+    (await requestFromRunningLazygit(path, arg, args))
   ) {
     return;
   }
 
   await prepareToShow(args);
-  // If lazygit runs, but can't be told to blame a line, replace it with a new
-  // one in the same editor group.
+  // If lazygit runs, but can't be asked to do this, replace it with a new one
+  // in the same editor group.
   const running = lazygit;
   if (running) {
     partHider.lazygitReplaced();
   }
   lazygit = start({
-    args: [blameArg],
+    args: [arg],
     listen: options.has("--listen"),
     viewColumn: running?.findTab()?.group.viewColumn,
   });
@@ -247,21 +263,21 @@ async function blameLine(args: unknown): Promise<void> {
 }
 
 /**
- * Asks the running lazygit to blame the line that `blameArg`, a --blame
- * option, names, and shows lazygit if it does. If it rejects the request, for
- * example because a popup is open in it, this shows why. Returns false if no
- * lazygit listens for requests.
+ * Asks the running lazygit to do what `arg`, an option such as --blame, asks
+ * for, and shows lazygit if it does. If it rejects the request, for example
+ * because a popup is open in it, this shows why. Returns false if no lazygit
+ * listens for requests.
  */
-async function blameInRunningLazygit(
+async function requestFromRunningLazygit(
   path: string,
-  blameArg: string,
+  arg: string,
   args: unknown,
 ): Promise<boolean> {
   const running = lazygit;
   if (running?.socket === undefined) {
     return false;
   }
-  const answer = await sendRequest(path, running.socket, [blameArg]);
+  const answer = await sendRequest(path, running.socket, [arg]);
   switch (answer.kind) {
     case "accepted":
       await prepareToShow(args);
