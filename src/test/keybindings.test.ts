@@ -8,6 +8,8 @@ interface Keybinding {
   command: string;
   key: string;
   mac: string;
+  linux?: string;
+  win?: string;
   when: string;
   args: unknown;
 }
@@ -69,8 +71,8 @@ for (const command of commands) {
     it("uses the same keys and condition for all keybindings", () => {
       const keysAndConditions = new Set(
         keybindings.map(
-          ({ key, mac, when }) =>
-            `${key} ${mac} ${parseWhenClause(when).condition}`,
+          ({ key, mac, linux, win, when }) =>
+            `${key} ${mac} ${linux} ${win} ${parseWhenClause(when).condition}`,
         ),
       );
       assert.equal(keysAndConditions.size, 1);

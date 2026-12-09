@@ -128,6 +128,7 @@
         "command": "lazygit.blameLine",
         "key": "ctrl+alt+a",
         "mac": "alt+cmd+a",
+        "win": "shift+alt+b",
         "when": "editorTextFocus && resourceScheme == file && sideBarVisible && panelVisible && auxiliaryBarVisible",
         "args": {
           "sideBarVisible": true,
@@ -139,6 +140,7 @@
         "command": "lazygit.blameLine",
         "key": "ctrl+alt+a",
         "mac": "alt+cmd+a",
+        "win": "shift+alt+b",
         "when": "editorTextFocus && resourceScheme == file && sideBarVisible && panelVisible && !auxiliaryBarVisible",
         "args": {
           "sideBarVisible": true,
@@ -150,6 +152,7 @@
         "command": "lazygit.blameLine",
         "key": "ctrl+alt+a",
         "mac": "alt+cmd+a",
+        "win": "shift+alt+b",
         "when": "editorTextFocus && resourceScheme == file && sideBarVisible && !panelVisible && auxiliaryBarVisible",
         "args": {
           "sideBarVisible": true,
@@ -161,6 +164,7 @@
         "command": "lazygit.blameLine",
         "key": "ctrl+alt+a",
         "mac": "alt+cmd+a",
+        "win": "shift+alt+b",
         "when": "editorTextFocus && resourceScheme == file && sideBarVisible && !panelVisible && !auxiliaryBarVisible",
         "args": {
           "sideBarVisible": true,
@@ -172,6 +176,7 @@
         "command": "lazygit.blameLine",
         "key": "ctrl+alt+a",
         "mac": "alt+cmd+a",
+        "win": "shift+alt+b",
         "when": "editorTextFocus && resourceScheme == file && !sideBarVisible && panelVisible && auxiliaryBarVisible",
         "args": {
           "sideBarVisible": false,
@@ -183,6 +188,7 @@
         "command": "lazygit.blameLine",
         "key": "ctrl+alt+a",
         "mac": "alt+cmd+a",
+        "win": "shift+alt+b",
         "when": "editorTextFocus && resourceScheme == file && !sideBarVisible && panelVisible && !auxiliaryBarVisible",
         "args": {
           "sideBarVisible": false,
@@ -194,6 +200,7 @@
         "command": "lazygit.blameLine",
         "key": "ctrl+alt+a",
         "mac": "alt+cmd+a",
+        "win": "shift+alt+b",
         "when": "editorTextFocus && resourceScheme == file && !sideBarVisible && !panelVisible && auxiliaryBarVisible",
         "args": {
           "sideBarVisible": false,
@@ -205,6 +212,7 @@
         "command": "lazygit.blameLine",
         "key": "ctrl+alt+a",
         "mac": "alt+cmd+a",
+        "win": "shift+alt+b",
         "when": "editorTextFocus && resourceScheme == file && !sideBarVisible && !panelVisible && !auxiliaryBarVisible",
         "args": {
           "sideBarVisible": false,
