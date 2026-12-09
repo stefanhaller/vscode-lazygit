@@ -152,6 +152,23 @@ export function lazygitTerminal(): vscode.Terminal | undefined {
   );
 }
 
+export function shellArgs(
+  terminal: vscode.Terminal | undefined,
+): string[] | string | undefined {
+  const options = terminal?.creationOptions;
+  return options && "shellArgs" in options ? options.shellArgs : undefined;
+}
+
+/** The socket that lazygit's --listen option names. */
+export function listenSocket(terminal: vscode.Terminal | undefined): string {
+  const args = shellArgs(terminal);
+  const listenArg = Array.isArray(args)
+    ? args.find((arg) => arg.startsWith("--listen="))
+    : undefined;
+  assert.ok(listenArg, "lazygit has the --listen option");
+  return listenArg.slice("--listen=".length);
+}
+
 export function activeTab(): vscode.Tab | undefined {
   return vscode.window.tabGroups.activeTabGroup.activeTab;
 }
