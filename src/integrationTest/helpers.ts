@@ -36,7 +36,7 @@ let filePath: string;
  * arguments for sentRequest, and answers as answerRequests says.
  */
 export async function useFakeLazygit({
-  options = ["--blame", "--listen", "--server"],
+  options = ["--blame", "--filter", "--listen", "--server"],
 } = {}): Promise<void> {
   tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "vscode-lazygit-test-"));
   fakeLazygitPath = path.join(tempDir, "lazygit");
@@ -135,6 +135,18 @@ export async function blameLine(visible?: Visibility): Promise<void> {
   );
 }
 
+/**
+ * Runs the command that shows the history of a file. With `visible`, it gets
+ * the argument that the keybinding would pass; without, it runs as if from
+ * the command palette.
+ */
+export async function showFileHistory(visible?: Visibility): Promise<void> {
+  await vscode.commands.executeCommand(
+    "lazygit.showFileHistory",
+    keybindingArgs(visible),
+  );
+}
+
 /** The argument that a keybinding passes when the given parts are visible. */
 function keybindingArgs(visible?: Visibility): unknown {
   return (
@@ -200,6 +212,18 @@ export async function openFile(
   return vscode.window.showTextDocument(vscode.Uri.file(filePath), {
     viewColumn,
   });
+}
+
+/**
+ * Writes a file next to the one that openFile opens, and returns its URI.
+ */
+export function writeFile(
+  name: string,
+  content: string | Uint8Array,
+): vscode.Uri {
+  const file = path.join(tempDir, name);
+  fs.writeFileSync(file, content);
+  return vscode.Uri.file(file);
 }
 
 export async function showLazygit(visible?: Visibility): Promise<void> {

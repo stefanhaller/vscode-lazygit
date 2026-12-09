@@ -9,6 +9,7 @@ import { GroupMaximizer } from "./maximize";
 
 const toggleCommand = "lazygit.toggle";
 const blameLineCommand = "lazygit.blameLine";
+const showFileHistoryCommand = "lazygit.showFileHistory";
 
 /** The commands that activate an editor group, indexed by `viewColumn - 1`. */
 const focusGroupCommands = [
@@ -147,6 +148,7 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     vscode.commands.registerCommand(toggleCommand, toggle),
     vscode.commands.registerCommand(blameLineCommand, blameLine),
+    vscode.commands.registerCommand(showFileHistoryCommand, showFileHistory),
     vscode.window.tabGroups.onDidChangeTabs(updateLayout),
     vscode.window.tabGroups.onDidChangeTabGroups(({ opened, closed }) => {
       if (opened.length > 0 || closed.length > 0) {
@@ -206,6 +208,46 @@ async function blameLine(args: unknown): Promise<void> {
     `${editor.document.uri.fsPath}:${line}`,
     args,
   );
+}
+
+/**
+ * Shows lazygit with the commits that changed a file or folder. A context menu
+ * passes the one that it was opened on; otherwise, this takes the file of the
+ * active tab.
+ */
+async function showFileHistory(arg: unknown): Promise<void> {
+  // Keybindings pass the visibility of the parts instead.
+  const [uri, args] =
+    arg instanceof vscode.Uri ? [arg, undefined] : [activeTabUri(), arg];
+  if (uri?.scheme !== "file") {
+    void vscode.window.showErrorMessage(
+      "Lazygit can only show the history of files on disk.",
+    );
+    return;
+  }
+  await showWithOption("--filter", uri.fsPath, args);
+}
+
+/**
+ * The file that the active tab shows. For a diff, this is the file on the
+ * modified side.
+ */
+function activeTabUri(): vscode.Uri | undefined {
+  const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+  if (
+    input instanceof vscode.TabInputText ||
+    input instanceof vscode.TabInputCustom ||
+    input instanceof vscode.TabInputNotebook
+  ) {
+    return input.uri;
+  }
+  if (
+    input instanceof vscode.TabInputTextDiff ||
+    input instanceof vscode.TabInputNotebookDiff
+  ) {
+    return input.modified;
+  }
+  return undefined;
 }
 
 /**
