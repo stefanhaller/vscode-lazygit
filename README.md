@@ -8,7 +8,9 @@ Press <kbd>Cmd</kbd>+<kbd>Option</kbd>+<kbd>G</kbd> on macOS, or <kbd>Ctrl</kbd>
 
 To see which commit last changed a line, put the cursor on it and press <kbd>Cmd</kbd>+<kbd>Option</kbd>+<kbd>A</kbd> on macOS, or <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>A</kbd> on Linux and Windows. lazygit opens the repo that the file is in, selects the commit, and shows its diff with the line selected. If several lines are selected, the first one counts.
 
-This needs a version of lazygit that has the `--blame` option. A running lazygit can't be told to blame a line, so the extension quits it and starts a new one in its place. lazygit reads the file from disk; if you haven't saved your changes above the line, it may blame another line.
+This needs a version of lazygit that has the `--blame` option. A running lazygit shows the commit itself. It can't do this while a popup is open in it, for example while you type a commit message; a notification then says why. Versions of lazygit without the `--listen` option can't be told to blame a line while they run. With them, the extension quits lazygit and starts a new one in its place.
+
+lazygit reads the file from disk; if you haven't saved your changes above the line, it may blame another line.
 
 ## More room for lazygit
 
