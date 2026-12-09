@@ -32,6 +32,7 @@ const focusGroupCommands = [
 
 class Lazygit {
   private tab: vscode.Tab | undefined;
+  private processStarted = false;
 
   /**
    * `socket` is the path of the socket at which lazygit listens for requests,
@@ -40,7 +41,11 @@ class Lazygit {
   constructor(
     readonly terminal: vscode.Terminal,
     readonly socket?: string,
-  ) {}
+  ) {
+    void terminal.processId.then(() => {
+      this.processStarted = true;
+    });
+  }
 
   /** Whether lazygit's tab is the active tab of the active editor group. */
   isActive(): boolean {
@@ -69,6 +74,25 @@ class Lazygit {
       await vscode.commands.executeCommand(focusGroupCommand);
     }
     this.terminal.show();
+    if (!this.processStarted) {
+      void this.showAgainWhenProcessStarted();
+    }
+  }
+
+  /**
+   * VS Code can focus a terminal only after it has created the terminal's
+   * view, and if the terminal is shown before that, it doesn't focus it later.
+   * In a new window, the view of the first terminal takes a moment, because VS
+   * Code loads the code for it only then. VS Code starts the process after
+   * creating the view, so show the terminal again when the process has
+   * started. If the user has switched to another tab in the meantime, leave
+   * the focus there.
+   */
+  private async showAgainWhenProcessStarted(): Promise<void> {
+    await this.terminal.processId;
+    if (this.isActive()) {
+      this.terminal.show();
+    }
   }
 
   findTab(): vscode.Tab | undefined {
