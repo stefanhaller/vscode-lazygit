@@ -274,6 +274,35 @@ describe("PartHider", () => {
     ]);
   });
 
+  it("keeps the parts hidden while a new lazygit replaces one whose tab is visible", async () => {
+    const { commands, hider } = setUp();
+
+    await hider.rememberAndHide(visible("panel"));
+    await hider.update(true);
+    hider.lazygitReplaced();
+    await hider.update(false);
+    await hider.update(true);
+    assert.deepEqual(commands.calls, ["hide panel"]);
+
+    await hider.update(false);
+    assert.deepEqual(commands.calls.slice(1), ["show panel", "focusEditor"]);
+  });
+
+  it("shows the parts again if the new lazygit quits before its tab was visible", async () => {
+    const { commands, hider } = setUp();
+
+    await hider.rememberAndHide(visible("panel"));
+    await hider.update(true);
+    hider.lazygitReplaced();
+    await hider.update(false);
+    await hider.restore();
+    assert.deepEqual(commands.calls, [
+      "hide panel",
+      "show panel",
+      "focusEditor",
+    ]);
+  });
+
   it("keeps working after a command failed", async () => {
     const { commands, hider } = setUp();
     commands.failingCalls.add("hide panel");

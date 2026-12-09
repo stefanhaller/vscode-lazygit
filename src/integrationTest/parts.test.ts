@@ -5,6 +5,7 @@ import { Visibility } from "../layout";
 import {
   allVisible,
   before,
+  blameLine,
   closeEverything,
   createOtherTerminal,
   isFileActive,
@@ -90,6 +91,12 @@ describe("Hiding parts of the workbench", () => {
 
   it("hides the visible parts while lazygit is shown", async () => {
     await showLazygit(allVisible);
+    await waitForSize(lazygitTerminal(), sizeWithNoneVisible);
+  });
+
+  it("hides the visible parts when lazygit blames a line", async () => {
+    await blameLine(allVisible);
+    await waitFor(isLazygitActive, "lazygit is the active editor");
     await waitForSize(lazygitTerminal(), sizeWithNoneVisible);
   });
 
