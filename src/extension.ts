@@ -521,11 +521,6 @@ function updateOverrideConfig(context: vscode.ExtensionContext): void {
  * Code's terminals. This way, the file also applies to a lazygit that the user
  * starts in a terminal. When the file changes, a running lazygit reads it again
  * as soon as its terminal gets the focus.
- *
- * VS Code keeps the variable for each workspace, and the settings that decide
- * the file's content can differ between workspaces. So each workspace has
- * files of its own. Windows without a workspace share them; they have no
- * workspace settings that could make them differ.
  */
 function passConfigFile(
   context: vscode.ExtensionContext,
@@ -534,10 +529,7 @@ function passConfigFile(
   content: string,
 ): void {
   const collection = context.environmentVariableCollection;
-  const file = join(
-    (context.storageUri ?? context.globalStorageUri).fsPath,
-    name,
-  );
+  const file = join(configDir(context), name);
   try {
     writeIfChanged(file, content);
   } catch {
@@ -550,6 +542,18 @@ function passConfigFile(
   // comma before our file, and if the variable isn't set, lazygit fails on the
   // empty entry before the comma.
   collection.replace(variable, file);
+}
+
+/**
+ * The directory of the config files that the extension passes to lazygit.
+ *
+ * VS Code keeps the variables that point at them for each workspace, and the
+ * settings that decide their content can differ between workspaces. So each
+ * workspace has files of its own. Windows without a workspace share them; they
+ * have no workspace settings that could make them differ.
+ */
+function configDir(context: vscode.ExtensionContext): string {
+  return (context.storageUri ?? context.globalStorageUri).fsPath;
 }
 
 /**
