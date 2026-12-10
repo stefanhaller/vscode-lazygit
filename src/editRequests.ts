@@ -6,10 +6,13 @@ import { EditAnswer, EditRequest } from "./editClient";
 /**
  * Does what lazygit asks for with an edit command, if VS Code's CLI would do it
  * in this window, or would only open a folder. Otherwise the client leaves it
- * to the CLI.
+ * to the CLI. `whenLayoutSettled` resolves when the extension has shown the
+ * parts of the workbench that it hid for lazygit, and has restored the sizes of
+ * the editor groups.
  */
 export async function handleEditRequest(
   request: EditRequest,
+  whenLayoutSettled: () => Promise<void>,
 ): Promise<EditAnswer> {
   switch (request.command) {
     case "edit":
@@ -20,12 +23,18 @@ export async function handleEditRequest(
         await open(file);
       }
       return { result: "done" };
-    case "editAtLine":
+    case "editAtLine": {
       if (request.wait || !opensInThisWindow(request.file)) {
         return { result: "useCli" };
       }
-      await open(request.file, request.line);
+      const keeper = keepCursorInView(request.file);
+      try {
+        await open(request.file, request.line);
+      } finally {
+        void disposeAfterLayoutSettled(keeper, whenLayoutSettled);
+      }
       return { result: "done" };
+    }
     case "openDir":
       if (!fs.existsSync(request.dir)) {
         return { result: "useCli" };
@@ -92,4 +101,67 @@ async function open(file: string, line?: number): Promise<void> {
     vscode.Uri.file(file),
     options,
   );
+}
+
+/**
+ * Reveals the cursor of the editor that is about to show `file` in the active
+ * editor group whenever the editor gets smaller and the cursor ends up out of
+ * view, until the returned listener is disposed.
+ *
+ * VS Code reveals the line that lazygit opens while the parts of the workbench
+ * that the extension hid for lazygit are still hidden. The extension shows them
+ * again when lazygit's tab is no longer visible, and the editor gets smaller,
+ * sometimes in several steps. Its last lines go out of view then, and the line
+ * with them if it is near the end of the file and editor.scrollBeyondLastLine
+ * is off. Only getting smaller counts, so that this doesn't scroll back when
+ * the user scrolls.
+ */
+function keepCursorInView(file: string): vscode.Disposable {
+  const uri = vscode.Uri.file(file).toString();
+  const viewColumn = vscode.window.tabGroups.activeTabGroup.viewColumn;
+  let lineCount: number | undefined;
+  return vscode.window.onDidChangeTextEditorVisibleRanges(
+    ({ textEditor, visibleRanges }) => {
+      if (
+        textEditor.document.uri.toString() !== uri ||
+        textEditor.viewColumn !== viewColumn
+      ) {
+        return;
+      }
+      const newLineCount = visibleRanges.reduce(
+        (count, range) => count + range.end.line - range.start.line + 1,
+        0,
+      );
+      if (
+        lineCount !== undefined &&
+        newLineCount < lineCount &&
+        !visibleRanges.some((range) =>
+          range.contains(textEditor.selection.active),
+        )
+      ) {
+        textEditor.revealRange(
+          textEditor.selection,
+          vscode.TextEditorRevealType.InCenterIfOutsideViewport,
+        );
+      }
+      lineCount = newLineCount;
+    },
+  );
+}
+
+/**
+ * Disposes `disposable` a second after `whenLayoutSettled` has resolved. VS
+ * Code lays out the editors again a moment after the extension's commands
+ * have shown the parts of the workbench.
+ */
+async function disposeAfterLayoutSettled(
+  disposable: vscode.Disposable,
+  whenLayoutSettled: () => Promise<void>,
+): Promise<void> {
+  try {
+    await whenLayoutSettled();
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  } finally {
+    disposable.dispose();
+  }
 }

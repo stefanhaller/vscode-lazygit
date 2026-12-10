@@ -634,7 +634,9 @@ function listenForEditRequestsOfTerminals(
         // meantime gets the path. Until the extension listens, the client
         // leaves requests to VS Code's CLI.
         collection.replace(socketVariable, path);
-        const server = await listenForEditRequests(path, handleEditRequest);
+        const server = await listenForEditRequests(path, (request) =>
+          handleEditRequest(request, whenLayoutSettled),
+        );
         context.subscriptions.push({ dispose: () => server.close() });
         return;
       } catch {
@@ -643,6 +645,14 @@ function listenForEditRequestsOfTerminals(
     }
     collection.delete(socketVariable);
   })();
+}
+
+/**
+ * Resolves when the parts and the editor groups that the extension has
+ * started to hide, show, maximize or restore have settled.
+ */
+async function whenLayoutSettled(): Promise<void> {
+  await Promise.all([partHider.whenSettled(), groupMaximizer.whenSettled()]);
 }
 
 /**

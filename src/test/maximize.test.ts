@@ -264,4 +264,24 @@ describe("GroupMaximizer", () => {
     workbench.closeTab(lazygit);
     assert.equal(workbench.maximizedGroup, undefined);
   });
+
+  it("tells when it has restored the sizes", async () => {
+    const { workbench, maximizer, file } = setUp();
+    const lazygit = workbench.openTab();
+    await maximizer.update(lazygit);
+    // Like VS Code's command, this finishes asynchronously.
+    const toggle = workbench.toggleMaximizedGroup.bind(workbench);
+    workbench.toggleMaximizedGroup = () =>
+      new Promise<void>((resolve) =>
+        setImmediate(() => {
+          void toggle();
+          resolve();
+        }),
+      );
+
+    workbench.openTab(file.group);
+    void maximizer.update(lazygit);
+    await maximizer.whenSettled();
+    assert.equal(workbench.maximizedGroup, undefined);
+  });
 });

@@ -8,13 +8,17 @@ import { after, afterEach, beforeEach, describe } from "mocha";
 import * as vscode from "vscode";
 import { editWrapperName } from "../configFiles";
 import { cliVariable, socketVariable } from "../editClient";
+import { Visibility } from "../layout";
 import {
+  allVisible,
   before,
   closeEverything,
   environmentVariable,
   it,
   lazygitTerminal,
+  setVisibleParts,
   showLazygit,
+  stableVisibleRanges,
   stopUsingFakeLazygit,
   useFakeLazygit,
   waitFor,
@@ -24,8 +28,10 @@ import {
  * Shows lazygit, and returns the directory with the scripts that lazygit runs
  * to open files in VS Code.
  */
-async function showLazygitAndGetScriptDir(): Promise<string> {
-  await showLazygit();
+async function showLazygitAndGetScriptDir(
+  visible?: Visibility,
+): Promise<string> {
+  await showLazygit(visible);
   return path.dirname(
     await environmentVariable(lazygitTerminal(), "LG_OVERRIDE_CONFIG_FILE"),
   );
@@ -67,13 +73,17 @@ describe("Opening files from lazygit", () => {
   /**
    * Shows lazygit, and runs the client next to its override config file with
    * `args`, as the wrapper does, in the environment that lazygit gets. `env`
-   * replaces variables of that environment.
+   * replaces variables of that environment. With `visible`, lazygit is shown
+   * with the key, and the keybinding passes the visibility of the parts.
    */
   async function runClientOfLazygit(
     args: string[],
-    { env = {} }: { env?: Record<string, string> } = {},
+    {
+      env = {},
+      visible,
+    }: { env?: Record<string, string>; visible?: Visibility } = {},
   ): Promise<void> {
-    const dir = await showLazygitAndGetScriptDir();
+    const dir = await showLazygitAndGetScriptDir(visible);
     const socket = await environmentVariable(lazygitTerminal(), socketVariable);
     await waitFor(() => fs.existsSync(socket), "the extension listens");
     await promisify(execFile)(
@@ -152,6 +162,43 @@ describe("Opening files from lazygit", () => {
     );
     assert.equal(vscode.window.activeTextEditor?.selection.active.line, 1);
     assert.ok(!fs.existsSync(path.join(cliDir, "args")), "no CLI ran");
+  });
+
+  it("keeps the line in view when the extension shows the panel again", async () => {
+    // Then VS Code reveals the last lines of a file at the bottom of the
+    // editor.
+    const editorConfig = vscode.workspace.getConfiguration("editor");
+    await editorConfig.update(
+      "scrollBeyondLastLine",
+      false,
+      vscode.ConfigurationTarget.Global,
+    );
+    try {
+      await setVisibleParts(allVisible);
+      const file = path.join(workspaceFolder(), "long.txt");
+      fs.writeFileSync(
+        file,
+        Array.from({ length: 300 }, (_, i) => `line ${i + 1}`).join("\n"),
+      );
+      // Once VS Code has loaded the file, it lays out the new editor before the
+      // extension shows the panel again.
+      await vscode.workspace.openTextDocument(file);
+
+      await runClientOfLazygit(["edit-at-line", "300", file], {
+        visible: allVisible,
+      });
+      const ranges = await stableVisibleRanges();
+      assert.ok(
+        ranges.some((range) => range.contains(new vscode.Position(299, 0))),
+        `line 300 is visible (lines ${ranges.map((range) => `${range.start.line + 1}-${range.end.line + 1}`).join(", ")} are)`,
+      );
+    } finally {
+      await editorConfig.update(
+        "scrollBeyondLastLine",
+        undefined,
+        vscode.ConfigurationTarget.Global,
+      );
+    }
   });
 
   it("shows the window that has the worktree open", async () => {
