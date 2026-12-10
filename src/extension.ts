@@ -1,4 +1,5 @@
 import { execFile } from "child_process";
+import { createHash, randomBytes } from "crypto";
 import * as fs from "fs";
 import * as os from "os";
 import { dirname, join } from "path";
@@ -13,6 +14,9 @@ import {
   overrideConfigVariable,
   terminalDrawsBranchSymbols,
 } from "./configFiles";
+import { socketVariable } from "./editClient";
+import { handleEditRequest } from "./editRequests";
+import { editSocketPath, listenForEditRequests } from "./editServer";
 
 const toggleCommand = "lazygit.toggle";
 const blameLineCommand = "lazygit.blameLine";
@@ -183,6 +187,7 @@ export function activate(context: vscode.ExtensionContext): void {
   context.environmentVariableCollection.delete("LG_BASE_CONFIG_FILE");
   const editWrapper = writeEditScripts(configDir(context));
   updateOverrideConfig(context, editWrapper);
+  listenForEditRequestsOfTerminals(context);
   context.subscriptions.push(
     vscode.commands.registerCommand(toggleCommand, toggle),
     vscode.commands.registerCommand(blameLineCommand, blameLine),
@@ -595,6 +600,49 @@ function writeEditScripts(dir: string): string | undefined {
     return undefined;
   }
   return wrapper;
+}
+
+/**
+ * Listens for the requests of the edit client, and points the client at the
+ * socket in VS Code's terminals.
+ *
+ * VS Code keeps the variable with the socket's path for the workspace, and
+ * asks the user to relaunch the terminals of the window if the extension
+ * changes it. So a workspace keeps its path. Each window without a workspace
+ * gets a new path, because they would share one otherwise.
+ */
+function listenForEditRequestsOfTerminals(
+  context: vscode.ExtensionContext,
+): void {
+  const collection = context.environmentVariableCollection;
+  const newId = () => randomBytes(8).toString("hex");
+  const ids = context.storageUri
+    ? [
+        createHash("sha256")
+          .update(context.storageUri.toString())
+          .digest("hex")
+          .slice(0, 16),
+        // If something else listens at the workspace's path
+        newId(),
+      ]
+    : [newId()];
+  void (async () => {
+    for (const id of ids) {
+      try {
+        const path = editSocketPath(id);
+        // Before the extension listens, so that a lazygit that starts in the
+        // meantime gets the path. Until the extension listens, the client
+        // leaves requests to VS Code's CLI.
+        collection.replace(socketVariable, path);
+        const server = await listenForEditRequests(path, handleEditRequest);
+        context.subscriptions.push({ dispose: () => server.close() });
+        return;
+      } catch {
+        // Try the next path
+      }
+    }
+    collection.delete(socketVariable);
+  })();
 }
 
 /**

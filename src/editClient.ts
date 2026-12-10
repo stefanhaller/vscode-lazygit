@@ -4,6 +4,7 @@
 // so it must not import anything but Node's own modules.
 
 import { spawn } from "child_process";
+import * as net from "net";
 import { resolve } from "path";
 
 /**
@@ -12,11 +13,26 @@ import { resolve } from "path";
  */
 export const cliVariable = "VSCODE_LAZYGIT_CLI";
 
+/**
+ * The environment variable with the path of the socket at which the extension
+ * listens for requests. The extension sets it for the terminals of its window.
+ */
+export const socketVariable = "VSCODE_LAZYGIT_EDIT_SOCKET";
+
 /** What lazygit asks VS Code to open. */
 export type EditRequest =
   | { command: "edit"; files: string[] }
   | { command: "editAtLine"; file: string; line: number; wait: boolean }
   | { command: "openDir"; dir: string };
+
+/**
+ * The extension's answer to a request: it has done what lazygit asked for, or
+ * the client should leave it to VS Code's CLI, or it failed.
+ */
+export type EditAnswer =
+  | { result: "done" }
+  | { result: "useCli" }
+  | { result: "error"; message: string };
 
 /**
  * Reads the request from the arguments that lazygit's edit commands pass; see
@@ -79,6 +95,54 @@ export function cliArgs(request: EditRequest): string[] {
   }
 }
 
+/**
+ * Sends `args` and `cwd`, from which the extension reads the request in the
+ * same way as parseArgs(), to the extension that listens at `socket`, and
+ * returns its answer. Returns undefined if nothing listens at `socket`, for
+ * example because the extension hasn't been activated yet.
+ */
+export function askExtension(
+  socket: string,
+  args: string[],
+  cwd: string,
+): Promise<EditAnswer | undefined> {
+  return new Promise((resolve) => {
+    let connected = false;
+    let data = "";
+    const connection = net.connect(socket, () => {
+      connected = true;
+      connection.write(`${JSON.stringify({ args, cwd })}\n`);
+    });
+    connection.setEncoding("utf8");
+    connection.on("data", (chunk: string) => (data += chunk));
+    connection.on("end", () => resolve(parseAnswer(data)));
+    connection.on("error", (error) =>
+      resolve(
+        connected ? { result: "error", message: error.message } : undefined,
+      ),
+    );
+  });
+}
+
+function parseAnswer(data: string): EditAnswer {
+  try {
+    const answer = JSON.parse(data) as EditAnswer;
+    if (
+      answer.result === "done" ||
+      answer.result === "useCli" ||
+      (answer.result === "error" && typeof answer.message === "string")
+    ) {
+      return answer;
+    }
+  } catch {
+    // Handled below
+  }
+  return {
+    result: "error",
+    message: `Invalid answer from VS Code: ${data}`,
+  };
+}
+
 /** Runs VS Code's CLI, and returns its exit code. */
 function runCli(cli: string, args: string[]): Promise<number> {
   // On Windows, the CLI is a batch file, and Node runs these only in a shell.
@@ -100,12 +164,25 @@ function runCli(cli: string, args: string[]): Promise<number> {
 }
 
 async function main(): Promise<void> {
-  const request = parseArgs(process.argv.slice(2), process.cwd());
+  const args = process.argv.slice(2);
+  const request = parseArgs(args, process.cwd());
   if (!request) {
     console.error(
       "Usage: edit <file>... | edit-at-line <line> <file> | edit-at-line-and-wait <line> <file> | open-dir <dir>",
     );
     process.exitCode = 2;
+    return;
+  }
+  const socket = process.env[socketVariable];
+  const answer = socket
+    ? await askExtension(socket, args, process.cwd())
+    : undefined;
+  if (answer?.result === "done") {
+    return;
+  }
+  if (answer?.result === "error") {
+    console.error(answer.message);
+    process.exitCode = 1;
     return;
   }
   const cli = process.env[cliVariable];

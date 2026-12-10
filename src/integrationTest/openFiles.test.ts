@@ -4,9 +4,10 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { promisify } from "node:util";
-import { after, afterEach, describe } from "mocha";
+import { after, afterEach, beforeEach, describe } from "mocha";
 import * as vscode from "vscode";
 import { editWrapperName } from "../configFiles";
+import { cliVariable, socketVariable } from "../editClient";
 import {
   before,
   closeEverything,
@@ -16,6 +17,7 @@ import {
   showLazygit,
   stopUsingFakeLazygit,
   useFakeLazygit,
+  waitFor,
 } from "./helpers";
 
 /**
@@ -48,8 +50,32 @@ describe("Opening files from lazygit", () => {
       .split("\n");
   }
 
-  /** Runs the client in `dir` with `args`, as the wrapper does. */
-  async function runClient(dir: string, args: string[]): Promise<void> {
+  function workspaceFolder(): string {
+    const folder = vscode.workspace.workspaceFolders?.[0];
+    assert.ok(folder, "the window has a workspace folder");
+    return folder.uri.fsPath;
+  }
+
+  /** Writes a file at `name` in the workspace folder, and returns its path. */
+  function writeWorkspaceFile(name: string): string {
+    const file = path.join(workspaceFolder(), name);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, "line 1\nline 2\nline 3\n");
+    return file;
+  }
+
+  /**
+   * Shows lazygit, and runs the client next to its override config file with
+   * `args`, as the wrapper does, in the environment that lazygit gets. `env`
+   * replaces variables of that environment.
+   */
+  async function runClientOfLazygit(
+    args: string[],
+    { env = {} }: { env?: Record<string, string> } = {},
+  ): Promise<void> {
+    const dir = await showLazygitAndGetScriptDir();
+    const socket = await environmentVariable(lazygitTerminal(), socketVariable);
+    await waitFor(() => fs.existsSync(socket), "the extension listens");
     await promisify(execFile)(
       process.execPath,
       [path.join(dir, "edit-client.js"), ...args],
@@ -57,7 +83,9 @@ describe("Opening files from lazygit", () => {
         env: {
           ...process.env,
           ELECTRON_RUN_AS_NODE: "1",
-          VSCODE_LAZYGIT_CLI: fakeCli(),
+          [cliVariable]: fakeCli(),
+          [socketVariable]: socket,
+          ...env,
         },
       },
     );
@@ -76,7 +104,16 @@ describe("Opening files from lazygit", () => {
     await stopUsingFakeLazygit();
     fs.rmSync(cliDir, { recursive: true, force: true });
   });
-  afterEach(closeEverything);
+  beforeEach(() => fs.rmSync(path.join(cliDir, "args"), { force: true }));
+  afterEach(async () => {
+    await closeEverything();
+    for (const name of fs.readdirSync(workspaceFolder())) {
+      fs.rmSync(path.join(workspaceFolder(), name), {
+        recursive: true,
+        force: true,
+      });
+    }
+  });
 
   it("runs the client with VS Code's runtime", async () => {
     const dir = await showLazygitAndGetScriptDir();
@@ -105,15 +142,43 @@ describe("Opening files from lazygit", () => {
     );
   });
 
-  it("asks VS Code's CLI to open the file", async () => {
-    const dir = await showLazygitAndGetScriptDir();
+  it("opens a file of the workspace folder in this window", async () => {
+    const file = writeWorkspaceFile(path.join("dir", "file.txt"));
 
-    await runClient(dir, ["edit-at-line", "3", "/repo/file.txt"]);
-    assert.deepEqual(cliArgs(), [
-      "--reuse-window",
-      "--goto",
-      "--",
-      "/repo/file.txt:3",
-    ]);
+    await runClientOfLazygit(["edit-at-line", "2", file]);
+    await waitFor(
+      () => vscode.window.activeTextEditor?.document.uri.fsPath === file,
+      "the file is the active editor",
+    );
+    assert.equal(vscode.window.activeTextEditor?.selection.active.line, 1);
+    assert.ok(!fs.existsSync(path.join(cliDir, "args")), "no CLI ran");
+  });
+
+  it("leaves files in a repo in the workspace folder to VS Code's CLI", async () => {
+    // For example, a worktree that another window may have open
+    fs.mkdirSync(path.join(workspaceFolder(), "worktree", ".git"), {
+      recursive: true,
+    });
+    const file = writeWorkspaceFile(path.join("worktree", "dir", "file.txt"));
+
+    await runClientOfLazygit(["edit", file]);
+    assert.deepEqual(cliArgs(), ["--reuse-window", "--", file]);
+  });
+
+  it("leaves files outside the workspace folder to VS Code's CLI", async () => {
+    const file = path.join(cliDir, "file.txt");
+    fs.writeFileSync(file, "line 1\n");
+
+    await runClientOfLazygit(["edit", file]);
+    assert.deepEqual(cliArgs(), ["--reuse-window", "--", file]);
+  });
+
+  it("leaves files to VS Code's CLI if the extension doesn't listen", async () => {
+    const file = writeWorkspaceFile("file.txt");
+
+    await runClientOfLazygit(["edit", file], {
+      env: { [socketVariable]: path.join(cliDir, "socket") },
+    });
+    assert.deepEqual(cliArgs(), ["--reuse-window", "--", file]);
   });
 });
