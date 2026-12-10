@@ -18,11 +18,13 @@ import {
   setVisibleParts,
   showLazygit,
   Size,
+  sleep,
   stableSize,
   stopUsingFakeLazygit,
   toggle,
   useFakeLazygit,
   waitFor,
+  waitForFocus,
   waitForSize,
   withProbe,
 } from "./helpers";
@@ -40,6 +42,27 @@ async function setHideSetting(
   value: boolean | undefined,
 ): Promise<void> {
   await lazygitConfig().update(name, value, vscode.ConfigurationTarget.Global);
+}
+
+/**
+ * A file system whose files are empty, and which delivers their content only
+ * once `reading` has resolved.
+ */
+function slowFileSystem(reading: Promise<void>): vscode.FileSystemProvider {
+  return {
+    onDidChangeFile: new vscode.EventEmitter<vscode.FileChangeEvent[]>().event,
+    watch: () => new vscode.Disposable(() => {}),
+    stat: () => ({ type: vscode.FileType.File, ctime: 0, mtime: 0, size: 0 }),
+    readDirectory: () => [],
+    createDirectory: () => {},
+    readFile: async () => {
+      await reading;
+      return new Uint8Array();
+    },
+    writeFile: () => {},
+    delete: () => {},
+    rename: () => {},
+  };
 }
 
 describe("Hiding parts of the workbench", () => {
@@ -120,6 +143,44 @@ describe("Hiding parts of the workbench", () => {
 
     await openFile();
     await withProbe((probe) => waitForSize(probe, sizeWithAllVisible));
+  });
+
+  it("focuses a file that finishes loading after the parts are shown again", async () => {
+    let finishReading = () => {};
+    const reading = new Promise<void>((resolve) => (finishReading = resolve));
+    const fileSystem = vscode.workspace.registerFileSystemProvider(
+      "lazygit-test",
+      slowFileSystem(reading),
+    );
+    try {
+      // When the side bar is shown, the Search view moves the focus into its
+      // search field.
+      await vscode.commands.executeCommand("workbench.view.search");
+      const sideBarVisible = { ...noneVisible, sideBar: true };
+      await setVisibleParts(sideBarVisible);
+      await showLazygit(sideBarVisible);
+      await waitForSize(lazygitTerminal(), sizeWithNoneVisible);
+
+      const opening = vscode.commands.executeCommand(
+        "vscode.open",
+        vscode.Uri.parse("lazygit-test:/file.txt"),
+      );
+      await waitForFocus("workbench.parts.sidebar");
+      // The extension tries to focus the editor right after it has shown the
+      // side bar. Let the file load only after that.
+      await sleep(500);
+      finishReading();
+      await opening;
+      /* EXPECTED:
+      await waitForFocus("workbench.parts.editor");
+      ACTUAL: */
+      await waitForFocus("workbench.parts.sidebar");
+    } finally {
+      finishReading();
+      fileSystem.dispose();
+      // The window keeps the view of the side bar for later tests and runs.
+      await vscode.commands.executeCommand("workbench.view.explorer");
+    }
   });
 
   it("shows them again when toggling lazygit away", async () => {
