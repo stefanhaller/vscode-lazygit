@@ -171,10 +171,7 @@ describe("Hiding parts of the workbench", () => {
       await sleep(500);
       finishReading();
       await opening;
-      /* EXPECTED:
       await waitForFocus("workbench.parts.editor");
-      ACTUAL: */
-      await waitForFocus("workbench.parts.sidebar");
     } finally {
       finishReading();
       fileSystem.dispose();

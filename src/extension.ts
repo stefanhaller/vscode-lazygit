@@ -151,9 +151,68 @@ const layoutCommands: LayoutCommands = {
   // Unlike the toggle commands, these show the part only if it is hidden, so
   // they don't hide a part that the user has shown again in the meantime.
   show: (part) => vscode.commands.executeCommand(partCommands[part].show),
-  focusEditor: () =>
-    vscode.commands.executeCommand("workbench.action.focusActiveEditorGroup"),
+  focusEditor: focusActiveEditor,
 };
+
+/**
+ * Focuses the active editor.
+ *
+ * VS Code can't focus a text editor before it has loaded its file. Once it
+ * has, VS Code focuses the editor only if no input field has taken the focus
+ * in the meantime. Showing a part can move the focus into one, for example
+ * into the search field of the Search view. So if the active editor is a text
+ * editor that hasn't loaded its file yet, focus it again once it has.
+ */
+async function focusActiveEditor(): Promise<void> {
+  await vscode.commands.executeCommand(
+    "workbench.action.focusActiveEditorGroup",
+  );
+  const tab = vscode.window.tabGroups.activeTabGroup.activeTab;
+  if (
+    tab?.input instanceof vscode.TabInputText &&
+    !hasLoadedFile(tab, tab.input.uri)
+  ) {
+    focusWhenLoaded(tab, tab.input.uri);
+  }
+}
+
+/**
+ * Focuses the active editor group once the text editor of `tab` has loaded
+ * `uri`, unless another tab has become active by then.
+ */
+function focusWhenLoaded(tab: vscode.Tab, uri: vscode.Uri): void {
+  const check = () => {
+    const active = vscode.window.tabGroups.activeTabGroup.activeTab === tab;
+    if (active && !hasLoadedFile(tab, uri)) {
+      return;
+    }
+    for (const listener of listeners) {
+      listener.dispose();
+    }
+    if (active) {
+      void vscode.commands.executeCommand(
+        "workbench.action.focusActiveEditorGroup",
+      );
+    }
+  };
+  const listeners = [
+    vscode.window.onDidChangeVisibleTextEditors(check),
+    vscode.window.tabGroups.onDidChangeTabs(check),
+    vscode.window.tabGroups.onDidChangeTabGroups(check),
+  ];
+}
+
+/**
+ * Whether the text editor of `tab` has loaded `uri`. VS Code tells extensions
+ * about a text editor only once it has loaded its file.
+ */
+function hasLoadedFile(tab: vscode.Tab, uri: vscode.Uri): boolean {
+  return vscode.window.visibleTextEditors.some(
+    (editor) =>
+      editor.viewColumn === tab.group.viewColumn &&
+      editor.document.uri.toString() === uri.toString(),
+  );
+}
 
 let lazygit: Lazygit | undefined;
 const partHider = new PartHider(layoutCommands, hideWhileShown);
