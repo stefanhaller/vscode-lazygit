@@ -5,7 +5,8 @@ import { EditAnswer, EditRequest } from "./editClient";
 
 /**
  * Does what lazygit asks for with an edit command, if VS Code's CLI would do it
- * in this window. Otherwise the client leaves it to the CLI.
+ * in this window, or would only open a folder. Otherwise the client leaves it
+ * to the CLI.
  */
 export async function handleEditRequest(
   request: EditRequest,
@@ -26,7 +27,17 @@ export async function handleEditRequest(
       await open(request.file, request.line);
       return { result: "done" };
     case "openDir":
-      return { result: "useCli" };
+      if (!fs.existsSync(request.dir)) {
+        return { result: "useCli" };
+      }
+      // Like the CLI, VS Code focuses a window that has the folder open, and
+      // opens it in a new window otherwise.
+      await vscode.commands.executeCommand(
+        "vscode.openFolder",
+        vscode.Uri.file(request.dir),
+        { forceNewWindow: true },
+      );
+      return { result: "done" };
   }
 }
 

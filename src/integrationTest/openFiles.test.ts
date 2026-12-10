@@ -154,6 +154,11 @@ describe("Opening files from lazygit", () => {
     assert.ok(!fs.existsSync(path.join(cliDir, "args")), "no CLI ran");
   });
 
+  it("shows the window that has the worktree open", async () => {
+    await runClientOfLazygit(["open-dir", workspaceFolder()]);
+    assert.ok(!fs.existsSync(path.join(cliDir, "args")), "no CLI ran");
+  });
+
   it("leaves files in a repo in the workspace folder to VS Code's CLI", async () => {
     // For example, a worktree that another window may have open
     fs.mkdirSync(path.join(workspaceFolder(), "worktree", ".git"), {
