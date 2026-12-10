@@ -9,6 +9,8 @@ import { GroupMaximizer } from "./maximize";
 import {
   baseConfig,
   baseConfigVariable,
+  editWrapperName,
+  editWrapperScript,
   overrideConfig,
   overrideConfigVariable,
   terminalDrawsBranchSymbols,
@@ -182,7 +184,8 @@ export function activate(context: vscode.ExtensionContext): void {
     "base-config.yml",
     baseConfig(vscode.env.uriScheme),
   );
-  updateOverrideConfig(context);
+  const editWrapper = writeEditScripts(configDir(context));
+  updateOverrideConfig(context, editWrapper);
   context.subscriptions.push(
     vscode.commands.registerCommand(toggleCommand, toggle),
     vscode.commands.registerCommand(blameLineCommand, blameLine),
@@ -207,7 +210,7 @@ export function activate(context: vscode.ExtensionContext): void {
         event.affectsConfiguration("terminal.integrated.gpuAcceleration") ||
         event.affectsConfiguration("terminal.integrated.customGlyphs")
       ) {
-        updateOverrideConfig(context);
+        updateOverrideConfig(context, editWrapper);
       }
     }),
   );
@@ -497,9 +500,12 @@ function removeSocketDir(): void {
 /**
  * Writes the config file that lazygit loads after all other config files. Its
  * content depends on the terminal settings, so call this again when they
- * change.
+ * change. `editWrapper` is the path that writeEditScripts() returns.
  */
-function updateOverrideConfig(context: vscode.ExtensionContext): void {
+function updateOverrideConfig(
+  context: vscode.ExtensionContext,
+  editWrapper: string | undefined,
+): void {
   const config = vscode.workspace.getConfiguration("terminal.integrated");
   passConfigFile(
     context,
@@ -511,6 +517,7 @@ function updateOverrideConfig(context: vscode.ExtensionContext): void {
         config.get("gpuAcceleration"),
         config.get("customGlyphs"),
       ),
+      editWrapper,
     }),
   );
 }
@@ -557,12 +564,76 @@ function configDir(context: vscode.ExtensionContext): string {
 }
 
 /**
+ * Writes the scripts that lazygit runs to open files and worktrees in VS Code
+ * into `dir`, and returns the path of the one that lazygit runs. Returns
+ * undefined if VS Code's CLI doesn't exist, or if a script can't be written.
+ *
+ * VS Code passes the override config file to new terminals even before the
+ * extension is activated, possibly after an update has removed the directory
+ * of the extension's previous version. So the client goes next to the wrapper.
+ */
+function writeEditScripts(dir: string): string | undefined {
+  const cli = vscodeCli();
+  if (cli === undefined) {
+    return undefined;
+  }
+  const client = join(dir, "edit-client.js");
+  const wrapper = join(dir, editWrapperName(process.platform));
+  try {
+    writeIfChanged(
+      client,
+      fs.readFileSync(join(__dirname, "editClient.js"), "utf8"),
+    );
+    writeIfChanged(
+      wrapper,
+      editWrapperScript({
+        platform: process.platform,
+        runtime: process.execPath,
+        client,
+        cli,
+      }),
+      0o755,
+    );
+  } catch {
+    return undefined;
+  }
+  return wrapper;
+}
+
+/**
+ * The path of the CLI of the VS Code that runs the extension, or undefined if
+ * it doesn't exist. Its name is `code` in VS Code itself, `code-insiders` in VS
+ * Code Insiders, and a fork's own in a fork. In a remote window, this is the
+ * CLI that VS Code puts on the PATH of its terminals there; the extension runs
+ * on the remote machine too.
+ */
+function vscodeCli(): string | undefined {
+  const appRoot = vscode.env.appRoot;
+  try {
+    const windows = process.platform === "win32";
+    const { applicationName } = JSON.parse(
+      fs.readFileSync(join(appRoot, "product.json"), "utf8"),
+    ) as { applicationName: string };
+    const name = windows ? `${applicationName}.cmd` : applicationName;
+    const cli =
+      vscode.env.remoteName !== undefined
+        ? join(appRoot, "bin", "remote-cli", name)
+        : process.platform === "darwin"
+          ? join(appRoot, "bin", "code")
+          : join(dirname(process.execPath), "bin", name);
+    return fs.existsSync(cli) ? cli : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * Writes `content` to `file`, unless the file has it already: lazygit reloads
  * its config whenever a config file changes. The new content replaces the file
  * in one step, so that a lazygit that reads the file meanwhile doesn't get
  * only part of it.
  */
-function writeIfChanged(file: string, content: string): void {
+function writeIfChanged(file: string, content: string, mode?: number): void {
   try {
     if (fs.readFileSync(file, "utf8") === content) {
       return;
@@ -573,6 +644,9 @@ function writeIfChanged(file: string, content: string): void {
   fs.mkdirSync(dirname(file), { recursive: true });
   const tempFile = `${file}.tmp`;
   fs.writeFileSync(tempFile, content);
+  if (mode !== undefined) {
+    fs.chmodSync(tempFile, mode);
+  }
   fs.renameSync(tempFile, file);
 }
 

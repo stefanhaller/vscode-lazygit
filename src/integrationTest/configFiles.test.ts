@@ -1,8 +1,9 @@
 import * as assert from "node:assert/strict";
 import * as fs from "node:fs";
+import * as path from "node:path";
 import { after, afterEach, describe } from "mocha";
 import * as vscode from "vscode";
-import { baseConfig, overrideConfig } from "../configFiles";
+import { baseConfig, editWrapperName, overrideConfig } from "../configFiles";
 import {
   before,
   closeEverything,
@@ -23,13 +24,20 @@ async function showLazygitAndGetOverrideConfigFile(): Promise<string> {
 }
 
 /**
- * Waits until the file says what overrideConfig({ detailedCommitGraph }) says.
+ * Waits until the file says what overrideConfig() says for
+ * `detailedCommitGraph`, with the edit wrapper next to the file.
  */
 async function expectOverrideConfig(
   file: string,
   detailedCommitGraph: boolean,
 ): Promise<void> {
-  const expected = overrideConfig({ detailedCommitGraph });
+  const expected = overrideConfig({
+    detailedCommitGraph,
+    editWrapper: path.join(
+      path.dirname(file),
+      editWrapperName(process.platform),
+    ),
+  });
   await waitFor(
     () => fs.existsSync(file) && fs.readFileSync(file, "utf8") === expected,
     `the file "${file}" ${detailedCommitGraph ? "asks" : "doesn't ask"} for the detailed commit graph`,
