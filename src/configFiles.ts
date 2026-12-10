@@ -62,7 +62,11 @@ export function terminalDrawsBranchSymbols(
  * among those that draw the git branch drawing symbols, so "auto" draws the
  * classic graph there.
  */
-export function overrideConfig(detailedCommitGraph: boolean): string {
+export function overrideConfig({
+  detailedCommitGraph,
+}: {
+  detailedCommitGraph: boolean;
+}): string {
   const header = configFileHeader(overrideConfigVariable);
   return detailedCommitGraph
     ? `${header}gui:\n  commitGraphStyle: detailed\n`

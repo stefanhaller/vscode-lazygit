@@ -505,13 +505,13 @@ function updateOverrideConfig(context: vscode.ExtensionContext): void {
     context,
     overrideConfigVariable,
     "override-config.yml",
-    overrideConfig(
-      terminalDrawsBranchSymbols(
+    overrideConfig({
+      detailedCommitGraph: terminalDrawsBranchSymbols(
         vscode.version,
         config.get("gpuAcceleration"),
         config.get("customGlyphs"),
       ),
-    ),
+    }),
   );
 }
 
