@@ -147,6 +147,14 @@ export class PartHider {
     });
   }
 
+  /**
+   * Resolves when the parts that this has started to hide or show are hidden
+   * or shown.
+   */
+  whenSettled(): Promise<void> {
+    return this.queue;
+  }
+
   private hide(toHide: readonly Part[]): Promise<void> {
     if (toHide.length === 0) {
       return Promise.resolve();

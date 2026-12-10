@@ -316,4 +316,14 @@ describe("PartHider", () => {
       "focusEditor",
     ]);
   });
+
+  it("tells when it has shown the parts again", async () => {
+    const { commands, hider } = setUp();
+    await hider.rememberAndHide(visible("panel"));
+    await hider.update(true);
+
+    void hider.update(false);
+    await hider.whenSettled();
+    assert.deepEqual(commands.calls.slice(1), ["show panel", "focusEditor"]);
+  });
 });

@@ -1,4 +1,5 @@
 import { execFile } from "child_process";
+import { createHash, randomBytes } from "crypto";
 import * as fs from "fs";
 import * as os from "os";
 import { dirname, join } from "path";
@@ -7,12 +8,15 @@ import * as vscode from "vscode";
 import { LayoutCommands, Part, PartHider, parseVisibility } from "./layout";
 import { GroupMaximizer } from "./maximize";
 import {
-  baseConfig,
-  baseConfigVariable,
+  editWrapperName,
+  editWrapperScript,
   overrideConfig,
   overrideConfigVariable,
   terminalDrawsBranchSymbols,
 } from "./configFiles";
+import { socketVariable } from "./editClient";
+import { handleEditRequest } from "./editRequests";
+import { editSocketPath, listenForEditRequests } from "./editServer";
 
 const toggleCommand = "lazygit.toggle";
 const blameLineCommand = "lazygit.blameLine";
@@ -176,13 +180,14 @@ export function activate(context: vscode.ExtensionContext): void {
     void partHider.update(lazygit?.isVisible() ?? false);
     void groupMaximizer.update(lazygit?.findTab());
   };
-  passConfigFile(
-    context,
-    baseConfigVariable,
-    "base-config.yml",
-    baseConfig(vscode.env.uriScheme),
-  );
-  updateOverrideConfig(context);
+  // Earlier versions of the extension passed lazygit a base config file, and
+  // VS Code keeps the variable for the workspace until the extension removes
+  // it. The file stays, because lazygit exits with an error if a config file
+  // doesn't exist, and terminals that are still open may point lazygit at it.
+  context.environmentVariableCollection.delete("LG_BASE_CONFIG_FILE");
+  const editWrapper = writeEditScripts(configDir(context));
+  updateOverrideConfig(context, editWrapper);
+  listenForEditRequestsOfTerminals(context);
   context.subscriptions.push(
     vscode.commands.registerCommand(toggleCommand, toggle),
     vscode.commands.registerCommand(blameLineCommand, blameLine),
@@ -207,7 +212,7 @@ export function activate(context: vscode.ExtensionContext): void {
         event.affectsConfiguration("terminal.integrated.gpuAcceleration") ||
         event.affectsConfiguration("terminal.integrated.customGlyphs")
       ) {
-        updateOverrideConfig(context);
+        updateOverrideConfig(context, editWrapper);
       }
     }),
   );
@@ -497,21 +502,25 @@ function removeSocketDir(): void {
 /**
  * Writes the config file that lazygit loads after all other config files. Its
  * content depends on the terminal settings, so call this again when they
- * change.
+ * change. `editWrapper` is the path that writeEditScripts() returns.
  */
-function updateOverrideConfig(context: vscode.ExtensionContext): void {
+function updateOverrideConfig(
+  context: vscode.ExtensionContext,
+  editWrapper: string | undefined,
+): void {
   const config = vscode.workspace.getConfiguration("terminal.integrated");
   passConfigFile(
     context,
     overrideConfigVariable,
     "override-config.yml",
-    overrideConfig(
-      terminalDrawsBranchSymbols(
+    overrideConfig({
+      detailedCommitGraph: terminalDrawsBranchSymbols(
         vscode.version,
         config.get("gpuAcceleration"),
         config.get("customGlyphs"),
       ),
-    ),
+      editWrapper,
+    }),
   );
 }
 
@@ -521,11 +530,6 @@ function updateOverrideConfig(context: vscode.ExtensionContext): void {
  * Code's terminals. This way, the file also applies to a lazygit that the user
  * starts in a terminal. When the file changes, a running lazygit reads it again
  * as soon as its terminal gets the focus.
- *
- * VS Code keeps the variable for each workspace, and the settings that decide
- * the file's content can differ between workspaces. So each workspace has
- * files of its own. Windows without a workspace share them; they have no
- * workspace settings that could make them differ.
  */
 function passConfigFile(
   context: vscode.ExtensionContext,
@@ -534,10 +538,7 @@ function passConfigFile(
   content: string,
 ): void {
   const collection = context.environmentVariableCollection;
-  const file = join(
-    (context.storageUri ?? context.globalStorageUri).fsPath,
-    name,
-  );
+  const file = join(configDir(context), name);
   try {
     writeIfChanged(file, content);
   } catch {
@@ -553,12 +554,141 @@ function passConfigFile(
 }
 
 /**
+ * The directory of the config files that the extension passes to lazygit.
+ *
+ * VS Code keeps the variables that point at them for each workspace, and the
+ * settings that decide their content can differ between workspaces. So each
+ * workspace has files of its own. Windows without a workspace share them; they
+ * have no workspace settings that could make them differ.
+ */
+function configDir(context: vscode.ExtensionContext): string {
+  return (context.storageUri ?? context.globalStorageUri).fsPath;
+}
+
+/**
+ * Writes the scripts that lazygit runs to open files and worktrees in VS Code
+ * into `dir`, and returns the path of the one that lazygit runs. Returns
+ * undefined if VS Code's CLI doesn't exist, or if a script can't be written.
+ *
+ * VS Code passes the override config file to new terminals even before the
+ * extension is activated, possibly after an update has removed the directory
+ * of the extension's previous version. So the client goes next to the wrapper.
+ */
+function writeEditScripts(dir: string): string | undefined {
+  const cli = vscodeCli();
+  if (cli === undefined) {
+    return undefined;
+  }
+  const client = join(dir, "edit-client.js");
+  const wrapper = join(dir, editWrapperName(process.platform));
+  try {
+    writeIfChanged(
+      client,
+      fs.readFileSync(join(__dirname, "editClient.js"), "utf8"),
+    );
+    writeIfChanged(
+      wrapper,
+      editWrapperScript({
+        platform: process.platform,
+        runtime: process.execPath,
+        client,
+        cli,
+      }),
+      0o755,
+    );
+  } catch {
+    return undefined;
+  }
+  return wrapper;
+}
+
+/**
+ * Listens for the requests of the edit client, and points the client at the
+ * socket in VS Code's terminals.
+ *
+ * VS Code keeps the variable with the socket's path for the workspace, and
+ * asks the user to relaunch the terminals of the window if the extension
+ * changes it. So a workspace keeps its path. Each window without a workspace
+ * gets a new path, because they would share one otherwise.
+ */
+function listenForEditRequestsOfTerminals(
+  context: vscode.ExtensionContext,
+): void {
+  const collection = context.environmentVariableCollection;
+  const newId = () => randomBytes(8).toString("hex");
+  const ids = context.storageUri
+    ? [
+        createHash("sha256")
+          .update(context.storageUri.toString())
+          .digest("hex")
+          .slice(0, 16),
+        // If something else listens at the workspace's path
+        newId(),
+      ]
+    : [newId()];
+  void (async () => {
+    for (const id of ids) {
+      try {
+        const path = editSocketPath(id);
+        // Before the extension listens, so that a lazygit that starts in the
+        // meantime gets the path. Until the extension listens, the client
+        // leaves requests to VS Code's CLI.
+        collection.replace(socketVariable, path);
+        const server = await listenForEditRequests(path, (request) =>
+          handleEditRequest(request, whenLayoutSettled),
+        );
+        context.subscriptions.push({ dispose: () => server.close() });
+        return;
+      } catch {
+        // Try the next path
+      }
+    }
+    collection.delete(socketVariable);
+  })();
+}
+
+/**
+ * Resolves when the parts and the editor groups that the extension has
+ * started to hide, show, maximize or restore have settled.
+ */
+async function whenLayoutSettled(): Promise<void> {
+  await Promise.all([partHider.whenSettled(), groupMaximizer.whenSettled()]);
+}
+
+/**
+ * The path of the CLI of the VS Code that runs the extension, or undefined if
+ * it doesn't exist. Its name is `code` in VS Code itself, `code-insiders` in VS
+ * Code Insiders, and a fork's own in a fork. In a remote window, this is the
+ * CLI that VS Code puts on the PATH of its terminals there; the extension runs
+ * on the remote machine too.
+ */
+function vscodeCli(): string | undefined {
+  const appRoot = vscode.env.appRoot;
+  try {
+    const windows = process.platform === "win32";
+    const { applicationName } = JSON.parse(
+      fs.readFileSync(join(appRoot, "product.json"), "utf8"),
+    ) as { applicationName: string };
+    const name = windows ? `${applicationName}.cmd` : applicationName;
+    const cli =
+      vscode.env.remoteName !== undefined
+        ? join(appRoot, "bin", "remote-cli", name)
+        : process.platform === "darwin"
+          ? join(appRoot, "bin", "code")
+          : join(dirname(process.execPath), "bin", name);
+    return fs.existsSync(cli) ? cli : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * Writes `content` to `file`, unless the file has it already: lazygit reloads
  * its config whenever a config file changes. The new content replaces the file
  * in one step, so that a lazygit that reads the file meanwhile doesn't get
  * only part of it.
  */
-function writeIfChanged(file: string, content: string): void {
+function writeIfChanged(file: string, content: string, mode?: number): void {
   try {
     if (fs.readFileSync(file, "utf8") === content) {
       return;
@@ -569,6 +699,9 @@ function writeIfChanged(file: string, content: string): void {
   fs.mkdirSync(dirname(file), { recursive: true });
   const tempFile = `${file}.tmp`;
   fs.writeFileSync(tempFile, content);
+  if (mode !== undefined) {
+    fs.chmodSync(tempFile, mode);
+  }
   fs.renameSync(tempFile, file);
 }
 

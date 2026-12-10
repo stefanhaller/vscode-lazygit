@@ -367,6 +367,28 @@ export async function stableSize(
   return size;
 }
 
+/**
+ * The lines that the active editor shows, once they have stayed the same for a
+ * while, with the window visible all the time.
+ */
+export async function stableVisibleRanges(): Promise<readonly vscode.Range[]> {
+  const describe = () =>
+    (vscode.window.activeTextEditor?.visibleRanges ?? [])
+      .map((range) => `${range.start.line}-${range.end.line}`)
+      .join(",");
+  let ranges = describe();
+  let stableSince = Date.now();
+  await waitFor(async () => {
+    const newRanges = describe();
+    if (!(await isWindowVisible()) || newRanges !== ranges) {
+      ranges = newRanges;
+      stableSince = Date.now();
+    }
+    return Date.now() - stableSince >= 500;
+  }, "the editor keeps showing the same lines while the window is visible");
+  return vscode.window.activeTextEditor?.visibleRanges ?? [];
+}
+
 export async function waitForSize(
   terminal: vscode.Terminal | undefined,
   expected: Size,

@@ -37,6 +37,7 @@ export class GroupMaximizer {
   private maximized: { group: TabGroup; lazygitTab: Tab } | undefined;
   private lazygitWasVisible = false;
   private maximizeRequested = false;
+  private toggling: Promise<void> = Promise.resolve();
 
   constructor(
     private readonly workbench: Workbench,
@@ -111,8 +112,25 @@ export class GroupMaximizer {
     return this.toggleMaximizedGroup();
   }
 
-  private async toggleMaximizedGroup(): Promise<void> {
-    await this.workbench.toggleMaximizedGroup();
+  /**
+   * Resolves when the groups that this has started to maximize or restore are
+   * maximized or restored.
+   */
+  whenSettled(): Promise<void> {
+    return this.toggling;
+  }
+
+  private toggleMaximizedGroup(): Promise<void> {
+    const toggled = Promise.resolve(this.workbench.toggleMaximizedGroup()).then(
+      () => undefined,
+    );
+    const previous = this.toggling;
+    // If the toggle fails, the groups have settled as well.
+    this.toggling = toggled.then(
+      () => previous,
+      () => previous,
+    );
+    return toggled;
   }
 
   private forgetIfRestoredByVSCode(): void {
