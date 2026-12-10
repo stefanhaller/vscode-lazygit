@@ -452,7 +452,7 @@ export async function waitFor(
   }
 }
 
-function sleep(ms: number): Promise<void> {
+export function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
@@ -533,6 +533,33 @@ async function isWindowVisible(): Promise<boolean> {
     { expression: "document.visibilityState", returnByValue: true },
   );
   return result.value === "visible";
+}
+
+/**
+ * The ID of the part of the workbench that has focus, such as
+ * "workbench.parts.editor" or "workbench.parts.panel", or "" if no part has
+ * it.
+ */
+export async function focusedPart(): Promise<string> {
+  const devTools = await connectToDevTools();
+  assert.ok(devTools, "the tests can connect to the window");
+  const { result } = await devTools.send<{ result: { value: unknown } }>(
+    "Runtime.evaluate",
+    {
+      expression: `document.activeElement?.closest(".part")?.id ?? ""`,
+      returnByValue: true,
+    },
+  );
+  return String(result.value);
+}
+
+/** Waits until the part of the workbench with the ID `part` has focus. */
+export async function waitForFocus(part: string): Promise<void> {
+  let focused = "";
+  await waitFor(
+    async () => (focused = await focusedPart()) === part,
+    () => `${part} has focus (${focused || "no part"} has)`,
+  );
 }
 
 let devToolsConnection: Promise<DevTools | undefined> | undefined;
