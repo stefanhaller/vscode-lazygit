@@ -5,23 +5,10 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { describe, it } from "node:test";
 import {
-  baseConfig,
   editWrapperScript,
   overrideConfig,
   terminalDrawsBranchSymbols,
 } from "../configFiles";
-
-describe("baseConfig", () => {
-  it("sets the edit preset for VS Code in VS Code", () => {
-    assert.match(baseConfig("vscode"), /^os:\n {2}editPreset: vscode$/m);
-  });
-
-  it("leaves the editor alone in VS Code Insiders and in forks", () => {
-    for (const uriScheme of ["vscode-insiders", "code-oss", "cursor"]) {
-      assert.doesNotMatch(baseConfig(uriScheme), /editPreset/);
-    }
-  });
-});
 
 describe("terminalDrawsBranchSymbols", () => {
   it("is true from VS Code 1.108 on", () => {

@@ -3,7 +3,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { after, afterEach, describe } from "mocha";
 import * as vscode from "vscode";
-import { baseConfig, editWrapperName, overrideConfig } from "../configFiles";
+import { editWrapperName, overrideConfig } from "../configFiles";
 import {
   before,
   closeEverything,
@@ -64,13 +64,12 @@ describe("The base config file", () => {
   after(stopUsingFakeLazygit);
   afterEach(closeEverything);
 
-  it("asks lazygit to open files in VS Code", async () => {
+  it("isn't passed to lazygit anymore", async () => {
     await showLazygit();
-    const file = await environmentVariable(
-      lazygitTerminal(),
-      "LG_BASE_CONFIG_FILE",
+    assert.equal(
+      await environmentVariable(lazygitTerminal(), "LG_BASE_CONFIG_FILE"),
+      "",
     );
-    assert.equal(fs.readFileSync(file, "utf8"), baseConfig("vscode"));
   });
 });
 

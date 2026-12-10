@@ -1,35 +1,10 @@
 import { cliVariable } from "./editClient";
 
 /**
- * lazygit loads the config files in this environment variable before the
- * user's config files, so that these can override them. Versions of lazygit
- * that don't know the variable ignore it.
- */
-export const baseConfigVariable = "LG_BASE_CONFIG_FILE";
-
-/**
  * lazygit loads the config files in this environment variable after all other
  * config files. Versions of lazygit that don't know the variable ignore it.
  */
 export const overrideConfigVariable = "LG_OVERRIDE_CONFIG_FILE";
-
-/**
- * The content of the config file that lazygit loads before the user's config
- * files, so that users can change these settings. `uriScheme` is
- * `vscode.env.uriScheme`.
- *
- * lazygit's "vscode" edit preset opens files with the `code` command. This is
- * the command of VS Code itself. VS Code Insiders installs `code-insiders`
- * instead, and forks of VS Code have commands of their own. In these, `code`
- * would open files in VS Code, or not exist. Each of them has a URI scheme of
- * its own, so "vscode" means VS Code itself.
- */
-export function baseConfig(uriScheme: string): string {
-  const header = configFileHeader(baseConfigVariable);
-  return uriScheme === "vscode"
-    ? `${header}os:\n  editPreset: vscode\n`
-    : header;
-}
 
 /**
  * Whether VS Code's terminal draws the git branch drawing symbols (U+F5D0 to

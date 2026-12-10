@@ -7,8 +7,6 @@ import * as vscode from "vscode";
 import { LayoutCommands, Part, PartHider, parseVisibility } from "./layout";
 import { GroupMaximizer } from "./maximize";
 import {
-  baseConfig,
-  baseConfigVariable,
   editWrapperName,
   editWrapperScript,
   overrideConfig,
@@ -178,12 +176,11 @@ export function activate(context: vscode.ExtensionContext): void {
     void partHider.update(lazygit?.isVisible() ?? false);
     void groupMaximizer.update(lazygit?.findTab());
   };
-  passConfigFile(
-    context,
-    baseConfigVariable,
-    "base-config.yml",
-    baseConfig(vscode.env.uriScheme),
-  );
+  // Earlier versions of the extension passed lazygit a base config file, and
+  // VS Code keeps the variable for the workspace until the extension removes
+  // it. The file stays, because lazygit exits with an error if a config file
+  // doesn't exist, and terminals that are still open may point lazygit at it.
+  context.environmentVariableCollection.delete("LG_BASE_CONFIG_FILE");
   const editWrapper = writeEditScripts(configDir(context));
   updateOverrideConfig(context, editWrapper);
   context.subscriptions.push(
