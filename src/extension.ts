@@ -42,11 +42,13 @@ class Lazygit {
 
   /**
    * `socket` is the path of the socket at which lazygit listens for requests,
-   * or undefined if it doesn't listen.
+   * or undefined if it doesn't listen. `focusStateFile` is the path of the
+   * file in which lazygit writes whether its terminal has the focus.
    */
   constructor(
     readonly terminal: vscode.Terminal,
-    readonly socket?: string,
+    readonly socket: string | undefined,
+    private readonly focusStateFile: string,
   ) {
     void terminal.processId.then(() => {
       this.processStarted = true;
@@ -65,6 +67,20 @@ class Lazygit {
   /** Whether lazygit's tab is the selected tab in its editor group. */
   isVisible(): boolean {
     return this.findTab()?.isActive ?? false;
+  }
+
+  /**
+   * Whether lazygit's terminal has the focus. VS Code doesn't tell extensions
+   * which part of the window has the focus, but lazygit knows, and writes it
+   * to a file. If the file doesn't exist, for example because the lazygit is
+   * too old to write it, this returns true.
+   */
+  hasFocus(): boolean {
+    try {
+      return fs.readFileSync(this.focusStateFile, "utf8") !== "unfocused";
+    } catch {
+      return true;
+    }
   }
 
   async show(): Promise<void> {
@@ -286,7 +302,18 @@ export function deactivate(): void {
 
 async function toggle(args: unknown): Promise<void> {
   if (lazygit?.isActive()) {
-    await lazygit.hide();
+    if (lazygit.hasFocus()) {
+      await lazygit.hide();
+    } else {
+      // The focus is in another part of the window, for example in the panel,
+      // where the user has typed a command. Only give lazygit the focus back,
+      // and leave the parts alone. lazygit's group has stayed active, so VS
+      // Code hasn't restored the sizes of the groups. Don't request to
+      // maximize the group: the request would stay pending until the tabs
+      // change.
+      void addToggleToCommandsToSkipShell();
+      await lazygit.show();
+    }
   } else {
     if (lazygit?.isVisible()) {
       // lazygit is visible in another editor group. Leave the parts alone:
@@ -537,18 +564,23 @@ function start({
   listen: boolean;
   viewColumn?: vscode.ViewColumn;
 }): Lazygit {
-  const dir = listen ? newLazygitDir() : undefined;
-  const socket = dir !== undefined ? join(dir, "socket") : undefined;
+  const dir = newLazygitDir();
+  const socket = listen ? join(dir, "socket") : undefined;
+  const focusStateFile = join(dir, "focus-state");
   return new Lazygit(
     vscode.window.createTerminal({
       name: "lazygit",
       shellPath: lazygitPath(),
       shellArgs: socket !== undefined ? [...args, `--listen=${socket}`] : args,
       cwd: workspaceFolder()?.uri,
-      // With this variable, lazygit waits for a key before it quits with an
-      // error, so that the tab stays open until the user has read the message.
-      // Versions of lazygit that don't know the variable ignore it.
-      env: { LAZYGIT_PAUSE_ON_ERROR: "1" },
+      env: {
+        // With this variable, lazygit waits for a key before it quits with an
+        // error, so that the tab stays open until the user has read the
+        // message. Versions of lazygit that don't know the variable ignore it.
+        LAZYGIT_PAUSE_ON_ERROR: "1",
+        // See Lazygit.hasFocus()
+        LAZYGIT_FOCUS_STATE_FILE: focusStateFile,
+      },
       location:
         viewColumn !== undefined
           ? { viewColumn }
@@ -558,6 +590,7 @@ function start({
       isTransient: true,
     }),
     socket,
+    focusStateFile,
   );
 }
 

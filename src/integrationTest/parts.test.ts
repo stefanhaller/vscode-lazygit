@@ -15,6 +15,7 @@ import {
   lazygitTerminal,
   noneVisible,
   openFile,
+  reportFocus,
   setVisibleParts,
   showLazygit,
   Size,
@@ -300,6 +301,21 @@ describe("Hiding parts of the workbench", () => {
     assert.deepEqual(await stableSize(lazygitTerminal()), {
       rows: sizeWithAllVisible.rows,
       cols: size.cols,
+    });
+  });
+
+  it("leaves a part visible that was shown while lazygit didn't have the focus", async () => {
+    await showLazygit(allVisible);
+    await waitForSize(lazygitTerminal(), sizeWithNoneVisible);
+    await vscode.commands.executeCommand("workbench.panel.markers.view.focus");
+    await reportFocus(lazygitTerminal(), false);
+
+    await toggle({ ...noneVisible, panel: true });
+    await waitForFocus("workbench.parts.editor");
+    assert.ok(isLazygitActive());
+    assert.deepEqual(await stableSize(lazygitTerminal()), {
+      rows: sizeWithAllVisible.rows,
+      cols: sizeWithNoneVisible.cols,
     });
   });
 

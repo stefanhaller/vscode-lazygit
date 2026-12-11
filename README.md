@@ -4,6 +4,8 @@ Shows [lazygit](https://github.com/jesseduffield/lazygit) in an editor tab.
 
 Press <kbd>Cmd</kbd>+<kbd>Option</kbd>+<kbd>G</kbd> on macOS, or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> on Linux and Windows, to show lazygit, and the same key again to switch back to the editor you were in. lazygit keeps running in the background, so it appears instantly the next time. lazygit starts in the workspace folder of the active editor.
 
+If lazygit is visible, but another part of the window has the focus, for example the terminal in the Panel where you typed a command, the key gives lazygit the focus instead. This needs a version of lazygit that tells the extension whether it has the focus; with older versions, the key always switches back.
+
 ## Blaming a line
 
 To see which commit last changed a line, put the cursor on it and press <kbd>Cmd</kbd>+<kbd>Option</kbd>+<kbd>A</kbd> on macOS, <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>A</kbd> on Linux, or <kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>B</kbd> on Windows. lazygit opens the repo that the file is in, selects the commit, and shows its diff with the line selected. If several lines are selected, the first one counts.
@@ -24,7 +26,7 @@ This needs a version of lazygit that has the `--line-range` option. lazygit read
 
 ## More room for lazygit
 
-While lazygit is shown, the extension hides the Primary Side Bar and the Panel. It shows them again as soon as lazygit's tab is no longer visible: when you toggle lazygit away, switch to another tab in its editor group, open a file from lazygit, or quit lazygit. Working in another editor group doesn't count, because lazygit stays visible next to it. If you show one of the parts while you work there, the key leaves it visible when it takes you back to lazygit. Parts that were hidden before you showed lazygit stay hidden.
+While lazygit is shown, the extension hides the Primary Side Bar and the Panel. It shows them again as soon as lazygit's tab is no longer visible: when you toggle lazygit away, switch to another tab in its editor group, open a file from lazygit, or quit lazygit. Working in another editor group doesn't count, because lazygit stays visible next to it. If you show one of the parts while lazygit is visible, for example the Panel to type a command, the key leaves it visible when it takes you back to lazygit. Parts that were hidden before you showed lazygit stay hidden.
 
 To keep one of them visible, turn off `lazygit.hidePrimarySideBar` or `lazygit.hidePanel`. To hide the Secondary Side Bar as well, turn on `lazygit.hideSecondarySideBar`. It stays visible by default, because it usually shows the chat and agent sessions.
 

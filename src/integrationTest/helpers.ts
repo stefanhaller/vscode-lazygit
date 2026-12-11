@@ -112,6 +112,20 @@ export async function environmentVariable(
 }
 
 /**
+ * Writes whether lazygit's terminal has the focus to the file in which lazygit
+ * reports it. The fake lazygit doesn't write this file itself, so until a test
+ * calls this, it acts like a version of lazygit that doesn't report its focus.
+ */
+export async function reportFocus(
+  terminal: vscode.Terminal | undefined,
+  focused: boolean,
+): Promise<void> {
+  const file = await environmentVariable(terminal, "LAZYGIT_FOCUS_STATE_FILE");
+  assert.ok(file, "lazygit is told where to report its focus");
+  fs.writeFileSync(file, focused ? "focused" : "unfocused");
+}
+
+/**
  * The file in which the fake lazygit with process ID `pid` saves its
  * environment.
  */
