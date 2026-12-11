@@ -24,7 +24,7 @@ This needs a version of lazygit that has the `--line-range` option. lazygit read
 
 ## More room for lazygit
 
-While lazygit is shown, the extension hides the Primary Side Bar and the Panel. It shows them again as soon as lazygit's tab is no longer visible: when you toggle lazygit away, switch to another tab in its editor group, open a file from lazygit, or quit lazygit. Working in another editor group doesn't count, because lazygit stays visible next to it. Parts that were hidden before you showed lazygit stay hidden.
+While lazygit is shown, the extension hides the Primary Side Bar and the Panel. It shows them again as soon as lazygit's tab is no longer visible: when you toggle lazygit away, switch to another tab in its editor group, open a file from lazygit, or quit lazygit. Working in another editor group doesn't count, because lazygit stays visible next to it. If you show one of the parts while you work there, the key leaves it visible when it takes you back to lazygit. Parts that were hidden before you showed lazygit stay hidden.
 
 To keep one of them visible, turn off `lazygit.hidePrimarySideBar` or `lazygit.hidePanel`. To hide the Secondary Side Bar as well, turn on `lazygit.hideSecondarySideBar`. It stays visible by default, because it usually shows the chat and agent sessions.
 

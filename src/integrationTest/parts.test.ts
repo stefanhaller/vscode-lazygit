@@ -280,6 +280,29 @@ describe("Hiding parts of the workbench", () => {
     assert.deepEqual(await stableSize(lazygitTerminal()), size);
   });
 
+  it("leaves a part visible that was shown while another editor group had focus", async () => {
+    await openFile(vscode.ViewColumn.Two);
+    await vscode.commands.executeCommand(
+      "workbench.action.focusFirstEditorGroup",
+    );
+    await showLazygit(allVisible);
+    const size = await stableSize(lazygitTerminal());
+    await vscode.commands.executeCommand(
+      "workbench.action.focusSecondEditorGroup",
+    );
+    await waitFor(
+      () => !isLazygitActive(),
+      "the second editor group has focus",
+    );
+    await vscode.commands.executeCommand("workbench.panel.markers.view.focus");
+
+    await showLazygit({ ...noneVisible, panel: true });
+    assert.deepEqual(await stableSize(lazygitTerminal()), {
+      rows: sizeWithAllVisible.rows,
+      cols: size.cols,
+    });
+  });
+
   it("keeps a part visible if its setting says so", async () => {
     await setHideSetting("hidePanel", false);
     try {

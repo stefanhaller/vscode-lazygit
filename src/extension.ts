@@ -288,7 +288,14 @@ async function toggle(args: unknown): Promise<void> {
   if (lazygit?.isActive()) {
     await lazygit.hide();
   } else {
-    await prepareToShow(args);
+    if (lazygit?.isVisible()) {
+      // lazygit is visible in another editor group. Leave the parts alone:
+      // the user may have shown one while working there, for example the
+      // panel to type a command.
+      void addToggleToCommandsToSkipShell();
+    } else {
+      await prepareToShow(args);
+    }
     if (!lazygit) {
       // If lazygit can't run, its terminal shows why.
       const options = await helpOptions(lazygitPath()).catch(
