@@ -6,6 +6,7 @@ import { dirname, join } from "path";
 import { promisify } from "util";
 import * as vscode from "vscode";
 import { LayoutCommands, Part, PartHider, parseVisibility } from "./layout";
+import { lineRange } from "./lineRange";
 import { GroupMaximizer } from "./maximize";
 import {
   editWrapperName,
@@ -21,6 +22,7 @@ import { editSocketPath, listenForEditRequests } from "./editServer";
 const toggleCommand = "lazygit.toggle";
 const blameLineCommand = "lazygit.blameLine";
 const showFileHistoryCommand = "lazygit.showFileHistory";
+const showLineHistoryCommand = "lazygit.showLineHistory";
 
 /** The commands that activate an editor group, indexed by `viewColumn - 1`. */
 const focusGroupCommands = [
@@ -251,6 +253,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand(toggleCommand, toggle),
     vscode.commands.registerCommand(blameLineCommand, blameLine),
     vscode.commands.registerCommand(showFileHistoryCommand, showFileHistory),
+    vscode.commands.registerCommand(showLineHistoryCommand, showLineHistory),
     vscode.window.tabGroups.onDidChangeTabs(updateLayout),
     vscode.window.tabGroups.onDidChangeTabGroups(({ opened, closed }) => {
       if (opened.length > 0 || closed.length > 0) {
@@ -313,9 +316,8 @@ async function blameLine(args: unknown): Promise<void> {
   }
   // VS Code counts lines from 0, lazygit from 1.
   const line = editor.selection.start.line + 1;
-  await showWithOption(
-    "--blame",
-    `${editor.document.uri.fsPath}:${line}`,
+  await showWithOptions(
+    { "--blame": `${editor.document.uri.fsPath}:${line}` },
     args,
   );
 }
@@ -335,7 +337,7 @@ async function showFileHistory(arg: unknown): Promise<void> {
     );
     return;
   }
-  await showWithOption("--filter", uri.fsPath, args);
+  await showWithOptions({ "--filter": uri.fsPath }, args);
 }
 
 /**
@@ -361,16 +363,38 @@ function activeTabUri(): vscode.Uri | undefined {
 }
 
 /**
- * Shows lazygit with what the option `name`, such as --blame, asks for, with
- * `value` as its value. A running lazygit is asked to do it, if it can be;
- * otherwise a new lazygit starts with the option.
+ * Shows lazygit with the commits that changed the selected lines of the active
+ * editor. Of several selections, it takes the primary one.
  */
-async function showWithOption(
-  name: string,
-  value: string,
+async function showLineHistory(args: unknown): Promise<void> {
+  const editor = vscode.window.activeTextEditor;
+  if (editor?.document.uri.scheme !== "file") {
+    void vscode.window.showErrorMessage(
+      "Lazygit can only show the history of lines of files on disk.",
+    );
+    return;
+  }
+  await showWithOptions(
+    {
+      "--filter": editor.document.uri.fsPath,
+      "--line-range": lineRange(editor.selection),
+    },
+    args,
+  );
+}
+
+/**
+ * Shows lazygit with what options of lazygit, such as --blame, ask for.
+ * `optionValues` has their values by name. A running lazygit is asked to do
+ * it, if it can be; otherwise a new lazygit starts with the options.
+ */
+async function showWithOptions(
+  optionValues: Record<string, string>,
   args: unknown,
 ): Promise<void> {
-  const arg = `${name}=${value}`;
+  const optionArgs = Object.entries(optionValues).map(
+    ([name, value]) => `${name}=${value}`,
+  );
   const path = lazygitPath();
   let options: Set<string>;
   try {
@@ -381,9 +405,10 @@ async function showWithOption(
     );
     return;
   }
-  if (!options.has(name)) {
+  const missing = Object.keys(optionValues).find((name) => !options.has(name));
+  if (missing !== undefined) {
     void vscode.window.showErrorMessage(
-      `${path} doesn't have the ${name} option. Please update lazygit.`,
+      `${path} doesn't have the ${missing} option. Please update lazygit.`,
     );
     return;
   }
@@ -392,7 +417,7 @@ async function showWithOption(
   // have --server.
   if (
     options.has("--server") &&
-    (await requestFromRunningLazygit(path, arg, args))
+    (await requestFromRunningLazygit(path, optionArgs, args))
   ) {
     return;
   }
@@ -405,7 +430,7 @@ async function showWithOption(
     partHider.lazygitReplaced();
   }
   lazygit = start({
-    args: [arg],
+    args: optionArgs,
     listen: options.has("--listen"),
     viewColumn: running?.findTab()?.group.viewColumn,
   });
@@ -415,21 +440,21 @@ async function showWithOption(
 }
 
 /**
- * Asks the running lazygit to do what `arg`, an option such as --blame, asks
- * for, and shows lazygit if it does. If it rejects the request, for example
- * because a popup is open in it, this shows why. Returns false if no lazygit
- * listens for requests.
+ * Asks the running lazygit to do what `optionArgs`, options such as --blame
+ * with their values, ask for, and shows lazygit if it does. If it rejects the
+ * request, for example because a popup is open in it, this shows why. Returns
+ * false if no lazygit listens for requests.
  */
 async function requestFromRunningLazygit(
   path: string,
-  arg: string,
+  optionArgs: string[],
   args: unknown,
 ): Promise<boolean> {
   const running = lazygit;
   if (running?.socket === undefined) {
     return false;
   }
-  const answer = await sendRequest(path, running.socket, [arg]);
+  const answer = await sendRequest(path, running.socket, optionArgs);
   switch (answer.kind) {
     case "accepted":
       await prepareToShow(args);

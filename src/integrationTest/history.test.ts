@@ -16,6 +16,7 @@ import {
   sentRequest,
   shellArgs,
   showFileHistory,
+  showLineHistory,
   showLazygit,
   stopUsingFakeLazygit,
   toggle,
@@ -103,5 +104,63 @@ describe("Showing the history of a file", () => {
 
     await showFileHistory();
     await expectFilter(uri);
+  });
+});
+
+describe("Showing the history of lines", () => {
+  before(useFakeLazygit);
+  after(stopUsingFakeLazygit);
+  beforeEach(() => answerRequests(0));
+  afterEach(closeEverything);
+
+  it("starts lazygit with the selected lines", async () => {
+    const editor = await openFile();
+    // From the middle of the first line up to the start of the third.
+    editor.selection = new vscode.Selection(0, 3, 2, 0);
+
+    await showLineHistory();
+    await waitFor(isLazygitActive, "lazygit is the active editor");
+    const terminal = lazygitTerminal();
+    assert.deepEqual(shellArgs(terminal), [
+      `--filter=${editor.document.uri.fsPath}`,
+      "--line-range=1,2",
+      `--listen=${listenSocket(terminal)}`,
+    ]);
+  });
+
+  it("asks a running lazygit to show the history of the lines", async () => {
+    const editor = await openFile();
+    editor.selection = new vscode.Selection(2, 0, 2, 0);
+    await showLazygit();
+    const running = lazygitTerminal();
+    await toggle();
+    await waitFor(isFileActive, "the file is the active editor");
+
+    await showLineHistory();
+    await waitFor(isLazygitActive, "lazygit is the active editor");
+    assert.deepEqual(vscode.window.terminals, [running]);
+    assert.deepEqual(sentRequest(), [
+      `--server=${listenSocket(running)}`,
+      `--filter=${editor.document.uri.fsPath}`,
+      "--line-range=3,3",
+    ]);
+  });
+});
+
+describe("Showing the history of lines with a lazygit that doesn't have --line-range", () => {
+  before(() =>
+    useFakeLazygit({
+      options: ["--blame", "--filter", "--listen", "--server"],
+    }),
+  );
+  after(stopUsingFakeLazygit);
+  afterEach(closeEverything);
+
+  it("doesn't start lazygit", async () => {
+    await openFile();
+
+    await showLineHistory();
+    assert.deepEqual(vscode.window.terminals, []);
+    assert.ok(isFileActive(), "the file is still the active editor");
   });
 });

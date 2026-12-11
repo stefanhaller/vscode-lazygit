@@ -37,7 +37,7 @@ let filePath: string;
  * starts in a terminal, it saves its environment for environmentVariable.
  */
 export async function useFakeLazygit({
-  options = ["--blame", "--filter", "--listen", "--server"],
+  options = ["--blame", "--filter", "--line-range", "--listen", "--server"],
 } = {}): Promise<void> {
   tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "vscode-lazygit-test-"));
   fakeLazygitPath = path.join(tempDir, "lazygit");
@@ -173,6 +173,18 @@ export async function blameLine(visible?: Visibility): Promise<void> {
 export async function showFileHistory(visible?: Visibility): Promise<void> {
   await vscode.commands.executeCommand(
     "lazygit.showFileHistory",
+    keybindingArgs(visible),
+  );
+}
+
+/**
+ * Runs the command that shows the history of the selected lines. With
+ * `visible`, it gets the argument that the keybinding would pass; without, it
+ * runs as if from the command palette.
+ */
+export async function showLineHistory(visible?: Visibility): Promise<void> {
+  await vscode.commands.executeCommand(
+    "lazygit.showLineHistory",
     keybindingArgs(visible),
   );
 }
