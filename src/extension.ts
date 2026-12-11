@@ -6,6 +6,7 @@ import { dirname, join } from "path";
 import { promisify } from "util";
 import * as vscode from "vscode";
 import { LayoutCommands, Part, PartHider, parseVisibility } from "./layout";
+import { lineRange } from "./lineRange";
 import { GroupMaximizer } from "./maximize";
 import {
   editWrapperName,
@@ -21,6 +22,7 @@ import { editSocketPath, listenForEditRequests } from "./editServer";
 const toggleCommand = "lazygit.toggle";
 const blameLineCommand = "lazygit.blameLine";
 const showFileHistoryCommand = "lazygit.showFileHistory";
+const showLineHistoryCommand = "lazygit.showLineHistory";
 
 /** The commands that activate an editor group, indexed by `viewColumn - 1`. */
 const focusGroupCommands = [
@@ -251,6 +253,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand(toggleCommand, toggle),
     vscode.commands.registerCommand(blameLineCommand, blameLine),
     vscode.commands.registerCommand(showFileHistoryCommand, showFileHistory),
+    vscode.commands.registerCommand(showLineHistoryCommand, showLineHistory),
     vscode.window.tabGroups.onDidChangeTabs(updateLayout),
     vscode.window.tabGroups.onDidChangeTabGroups(({ opened, closed }) => {
       if (opened.length > 0 || closed.length > 0) {
@@ -357,6 +360,27 @@ function activeTabUri(): vscode.Uri | undefined {
     return input.modified;
   }
   return undefined;
+}
+
+/**
+ * Shows lazygit with the commits that changed the selected lines of the active
+ * editor. Of several selections, it takes the primary one.
+ */
+async function showLineHistory(args: unknown): Promise<void> {
+  const editor = vscode.window.activeTextEditor;
+  if (editor?.document.uri.scheme !== "file") {
+    void vscode.window.showErrorMessage(
+      "Lazygit can only show the history of lines of files on disk.",
+    );
+    return;
+  }
+  await showWithOptions(
+    {
+      "--filter": editor.document.uri.fsPath,
+      "--line-range": lineRange(editor.selection),
+    },
+    args,
+  );
 }
 
 /**

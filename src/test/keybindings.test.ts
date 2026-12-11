@@ -23,6 +23,7 @@ const commands = [
   "lazygit.toggle",
   "lazygit.blameLine",
   "lazygit.showFileHistory",
+  "lazygit.showLineHistory",
 ];
 
 /**

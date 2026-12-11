@@ -37,6 +37,11 @@
       {
         "command": "lazygit.showFileHistory",
         "title": "Lazygit: Show File History"
+      },
+      {
+        "command": "lazygit.showLineHistory",
+        "title": "Show Line History",
+        "category": "Lazygit"
       }
     ],
     "keybindings": [
@@ -311,6 +316,94 @@
           "panelVisible": false,
           "auxiliaryBarVisible": false
         }
+      },
+      {
+        "command": "lazygit.showLineHistory",
+        "key": "shift+alt+l",
+        "mac": "ctrl+alt+cmd+l",
+        "when": "editorTextFocus && resourceScheme == file && sideBarVisible && panelVisible && auxiliaryBarVisible",
+        "args": {
+          "sideBarVisible": true,
+          "panelVisible": true,
+          "auxiliaryBarVisible": true
+        }
+      },
+      {
+        "command": "lazygit.showLineHistory",
+        "key": "shift+alt+l",
+        "mac": "ctrl+alt+cmd+l",
+        "when": "editorTextFocus && resourceScheme == file && sideBarVisible && panelVisible && !auxiliaryBarVisible",
+        "args": {
+          "sideBarVisible": true,
+          "panelVisible": true,
+          "auxiliaryBarVisible": false
+        }
+      },
+      {
+        "command": "lazygit.showLineHistory",
+        "key": "shift+alt+l",
+        "mac": "ctrl+alt+cmd+l",
+        "when": "editorTextFocus && resourceScheme == file && sideBarVisible && !panelVisible && auxiliaryBarVisible",
+        "args": {
+          "sideBarVisible": true,
+          "panelVisible": false,
+          "auxiliaryBarVisible": true
+        }
+      },
+      {
+        "command": "lazygit.showLineHistory",
+        "key": "shift+alt+l",
+        "mac": "ctrl+alt+cmd+l",
+        "when": "editorTextFocus && resourceScheme == file && sideBarVisible && !panelVisible && !auxiliaryBarVisible",
+        "args": {
+          "sideBarVisible": true,
+          "panelVisible": false,
+          "auxiliaryBarVisible": false
+        }
+      },
+      {
+        "command": "lazygit.showLineHistory",
+        "key": "shift+alt+l",
+        "mac": "ctrl+alt+cmd+l",
+        "when": "editorTextFocus && resourceScheme == file && !sideBarVisible && panelVisible && auxiliaryBarVisible",
+        "args": {
+          "sideBarVisible": false,
+          "panelVisible": true,
+          "auxiliaryBarVisible": true
+        }
+      },
+      {
+        "command": "lazygit.showLineHistory",
+        "key": "shift+alt+l",
+        "mac": "ctrl+alt+cmd+l",
+        "when": "editorTextFocus && resourceScheme == file && !sideBarVisible && panelVisible && !auxiliaryBarVisible",
+        "args": {
+          "sideBarVisible": false,
+          "panelVisible": true,
+          "auxiliaryBarVisible": false
+        }
+      },
+      {
+        "command": "lazygit.showLineHistory",
+        "key": "shift+alt+l",
+        "mac": "ctrl+alt+cmd+l",
+        "when": "editorTextFocus && resourceScheme == file && !sideBarVisible && !panelVisible && auxiliaryBarVisible",
+        "args": {
+          "sideBarVisible": false,
+          "panelVisible": false,
+          "auxiliaryBarVisible": true
+        }
+      },
+      {
+        "command": "lazygit.showLineHistory",
+        "key": "shift+alt+l",
+        "mac": "ctrl+alt+cmd+l",
+        "when": "editorTextFocus && resourceScheme == file && !sideBarVisible && !panelVisible && !auxiliaryBarVisible",
+        "args": {
+          "sideBarVisible": false,
+          "panelVisible": false,
+          "auxiliaryBarVisible": false
+        }
       }
     ],
     "menus": {
@@ -321,6 +414,10 @@
         },
         {
           "command": "lazygit.showFileHistory",
+          "when": "resourceScheme == file"
+        },
+        {
+          "command": "lazygit.showLineHistory",
           "when": "resourceScheme == file"
         }
       ],

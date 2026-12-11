@@ -16,6 +16,12 @@ lazygit reads the file from disk; if you haven't saved your changes above the li
 
 To see the commits that changed a file, press <kbd>Ctrl</kbd>+<kbd>Option</kbd>+<kbd>Cmd</kbd>+<kbd>F</kbd> on macOS, or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>F</kbd> on Linux and Windows, in its editor. You can also choose **Lazygit: Show File History** from the context menu of the file's tab, or of the file in the Explorer. In the Explorer, this works for folders too. lazygit opens the repo that the file is in, and shows only the commits that changed it. Press <kbd>Esc</kbd> in lazygit to see all commits again.
 
+## Showing the history of lines
+
+To see the commits that changed some lines, select them and press <kbd>Ctrl</kbd>+<kbd>Option</kbd>+<kbd>Cmd</kbd>+<kbd>L</kbd> on macOS, or <kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>L</kbd> on Linux and Windows. Without a selection, this shows the history of the line at the cursor. lazygit shows only the commits that changed these lines, as `git log -L` does, and the diff of each commit shows only the changes of these lines. Press <kbd>Esc</kbd> in lazygit to see all commits again.
+
+This needs a version of lazygit that has the `--line-range` option. lazygit reads the file from disk; if you haven't saved your changes above the lines, it may show the history of other lines.
+
 ## More room for lazygit
 
 While lazygit is shown, the extension hides the Primary Side Bar and the Panel. It shows them again as soon as lazygit's tab is no longer visible: when you toggle lazygit away, switch to another tab in its editor group, open a file from lazygit, or quit lazygit. Working in another editor group doesn't count, because lazygit stays visible next to it. Parts that were hidden before you showed lazygit stay hidden.
@@ -30,7 +36,7 @@ VS Code doesn't let extensions see whether a group is maximized. So if lazygit's
 
 ## Using a different key
 
-For technical reasons, the extension binds each of its keys eight times instead of once. To use a different key, change all eight keybindings of **Lazygit: Toggle**, **Lazygit: Blame Line** or **Lazygit: Show File History** in the Keyboard Shortcuts editor.
+For technical reasons, the extension binds each of its keys eight times instead of once. To use a different key, change all eight keybindings of **Lazygit: Toggle**, **Lazygit: Blame Line**, **Lazygit: Show File History** or **Lazygit: Show Line History** in the Keyboard Shortcuts editor.
 
 ## Settings
 
