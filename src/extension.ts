@@ -281,7 +281,7 @@ export function activate(context: vscode.ExtensionContext): void {
 }
 
 export function deactivate(): void {
-  removeSocketDir();
+  removeLazygitDir();
 }
 
 async function toggle(args: unknown): Promise<void> {
@@ -530,7 +530,8 @@ function start({
   listen: boolean;
   viewColumn?: vscode.ViewColumn;
 }): Lazygit {
-  const socket = listen ? newSocketPath() : undefined;
+  const dir = listen ? newLazygitDir() : undefined;
+  const socket = dir !== undefined ? join(dir, "socket") : undefined;
   return new Lazygit(
     vscode.window.createTerminal({
       name: "lazygit",
@@ -554,32 +555,32 @@ function start({
 }
 
 /**
- * The directory with the socket of the lazygit that was started last. lazygit
- * removes its socket when it quits, but not when VS Code closes its terminal.
- * So the extension removes the directory when it starts the next lazygit, and
- * when it is deactivated.
+ * The directory with the files of the lazygit that was started last, such as
+ * its socket. lazygit removes its socket when it quits, but not when VS Code
+ * closes its terminal. So the extension removes the directory when it starts
+ * the next lazygit, and when it is deactivated.
  */
-let socketDir: string | undefined;
+let lazygitDir: string | undefined;
 
 /**
- * Returns the path of a socket at which a new lazygit can listen for requests.
- * Each lazygit gets a new directory for its socket, so that a lazygit that the
- * new one replaces doesn't remove the new one's socket when it quits. Only the
- * user can access the directory, so other users can't send requests. It is in
- * the system's temp directory, because the path of a socket can't be longer
- * than about 100 bytes; the paths of the extension's storage directories are
- * longer.
+ * Creates a directory for the files of a new lazygit, such as the socket at
+ * which it listens for requests, and returns its path. Each lazygit gets a new
+ * directory, so that a lazygit that the new one replaces doesn't remove the
+ * new one's socket when it quits. Only the user can access the directory, so
+ * other users can't send requests. It is in the system's temp directory,
+ * because the path of a socket can't be longer than about 100 bytes; the paths
+ * of the extension's storage directories are longer.
  */
-function newSocketPath(): string {
-  removeSocketDir();
-  socketDir = fs.mkdtempSync(join(os.tmpdir(), "vscode-lazygit-"));
-  return join(socketDir, "socket");
+function newLazygitDir(): string {
+  removeLazygitDir();
+  lazygitDir = fs.mkdtempSync(join(os.tmpdir(), "vscode-lazygit-"));
+  return lazygitDir;
 }
 
-function removeSocketDir(): void {
-  if (socketDir !== undefined) {
-    fs.rmSync(socketDir, { recursive: true, force: true });
-    socketDir = undefined;
+function removeLazygitDir(): void {
+  if (lazygitDir !== undefined) {
+    fs.rmSync(lazygitDir, { recursive: true, force: true });
+    lazygitDir = undefined;
   }
 }
 
