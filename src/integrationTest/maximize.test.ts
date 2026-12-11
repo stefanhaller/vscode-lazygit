@@ -11,6 +11,7 @@ import {
   lazygitTerminal,
   noneVisible,
   openFile,
+  reportFocus,
   setVisibleParts,
   showLazygit,
   Size,
@@ -19,6 +20,7 @@ import {
   toggle,
   useFakeLazygit,
   waitFor,
+  waitForFocus,
   waitForSize,
   withProbe,
 } from "./helpers";
@@ -104,6 +106,28 @@ describe("Maximizing lazygit's editor group", () => {
 
   it("leaves the sizes alone when lazygit gets focus from another group", async () => {
     await showLazygit(noneVisible);
+    await waitForSize(lazygitTerminal(), sizeAlone);
+    // VS Code restores the sizes when another group becomes active.
+    await vscode.commands.executeCommand(
+      "workbench.action.focusSecondEditorGroup",
+    );
+    await waitForSize(lazygitTerminal(), sizeSplit);
+
+    await vscode.commands.executeCommand(
+      "workbench.action.focusFirstEditorGroup",
+    );
+    await waitFor(isLazygitActive, "lazygit is the active editor");
+    assert.deepEqual(await stableSize(lazygitTerminal()), sizeSplit);
+  });
+
+  it("leaves the sizes alone when lazygit gets focus from another group after the key focused it", async () => {
+    await showLazygit(noneVisible);
+    await waitForSize(lazygitTerminal(), sizeAlone);
+    await vscode.commands.executeCommand("workbench.panel.markers.view.focus");
+    await reportFocus(lazygitTerminal(), false);
+    await toggle(noneVisible);
+    await waitForFocus("workbench.parts.editor");
+    await vscode.commands.executeCommand("workbench.action.closePanel");
     await waitForSize(lazygitTerminal(), sizeAlone);
     // VS Code restores the sizes when another group becomes active.
     await vscode.commands.executeCommand(

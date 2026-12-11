@@ -15,6 +15,7 @@ import {
   lazygitTerminal,
   noneVisible,
   openFile,
+  reportFocus,
   setVisibleParts,
   showLazygit,
   Size,
@@ -278,6 +279,44 @@ describe("Hiding parts of the workbench", () => {
       "the second editor group has focus",
     );
     assert.deepEqual(await stableSize(lazygitTerminal()), size);
+  });
+
+  it("leaves a part visible that was shown while another editor group had focus", async () => {
+    await openFile(vscode.ViewColumn.Two);
+    await vscode.commands.executeCommand(
+      "workbench.action.focusFirstEditorGroup",
+    );
+    await showLazygit(allVisible);
+    const size = await stableSize(lazygitTerminal());
+    await vscode.commands.executeCommand(
+      "workbench.action.focusSecondEditorGroup",
+    );
+    await waitFor(
+      () => !isLazygitActive(),
+      "the second editor group has focus",
+    );
+    await vscode.commands.executeCommand("workbench.panel.markers.view.focus");
+
+    await showLazygit({ ...noneVisible, panel: true });
+    assert.deepEqual(await stableSize(lazygitTerminal()), {
+      rows: sizeWithAllVisible.rows,
+      cols: size.cols,
+    });
+  });
+
+  it("leaves a part visible that was shown while lazygit didn't have the focus", async () => {
+    await showLazygit(allVisible);
+    await waitForSize(lazygitTerminal(), sizeWithNoneVisible);
+    await vscode.commands.executeCommand("workbench.panel.markers.view.focus");
+    await reportFocus(lazygitTerminal(), false);
+
+    await toggle({ ...noneVisible, panel: true });
+    await waitForFocus("workbench.parts.editor");
+    assert.ok(isLazygitActive());
+    assert.deepEqual(await stableSize(lazygitTerminal()), {
+      rows: sizeWithAllVisible.rows,
+      cols: sizeWithNoneVisible.cols,
+    });
   });
 
   it("keeps a part visible if its setting says so", async () => {

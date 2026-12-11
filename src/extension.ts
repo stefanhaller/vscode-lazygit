@@ -42,11 +42,13 @@ class Lazygit {
 
   /**
    * `socket` is the path of the socket at which lazygit listens for requests,
-   * or undefined if it doesn't listen.
+   * or undefined if it doesn't listen. `focusStateFile` is the path of the
+   * file in which lazygit writes whether its terminal has the focus.
    */
   constructor(
     readonly terminal: vscode.Terminal,
-    readonly socket?: string,
+    readonly socket: string | undefined,
+    private readonly focusStateFile: string,
   ) {
     void terminal.processId.then(() => {
       this.processStarted = true;
@@ -65,6 +67,20 @@ class Lazygit {
   /** Whether lazygit's tab is the selected tab in its editor group. */
   isVisible(): boolean {
     return this.findTab()?.isActive ?? false;
+  }
+
+  /**
+   * Whether lazygit's terminal has the focus. VS Code doesn't tell extensions
+   * which part of the window has the focus, but lazygit knows, and writes it
+   * to a file. If the file doesn't exist, for example because the lazygit is
+   * too old to write it, this returns true.
+   */
+  hasFocus(): boolean {
+    try {
+      return fs.readFileSync(this.focusStateFile, "utf8") !== "unfocused";
+    } catch {
+      return true;
+    }
   }
 
   async show(): Promise<void> {
@@ -281,14 +297,32 @@ export function activate(context: vscode.ExtensionContext): void {
 }
 
 export function deactivate(): void {
-  removeSocketDir();
+  removeLazygitDir();
 }
 
 async function toggle(args: unknown): Promise<void> {
   if (lazygit?.isActive()) {
-    await lazygit.hide();
+    if (lazygit.hasFocus()) {
+      await lazygit.hide();
+    } else {
+      // The focus is in another part of the window, for example in the panel,
+      // where the user has typed a command. Only give lazygit the focus back,
+      // and leave the parts alone. lazygit's group has stayed active, so VS
+      // Code hasn't restored the sizes of the groups. Don't request to
+      // maximize the group: the request would stay pending until the tabs
+      // change.
+      void addToggleToCommandsToSkipShell();
+      await lazygit.show();
+    }
   } else {
-    await prepareToShow(args);
+    if (lazygit?.isVisible()) {
+      // lazygit is visible in another editor group. Leave the parts alone:
+      // the user may have shown one while working there, for example the
+      // panel to type a command.
+      void addToggleToCommandsToSkipShell();
+    } else {
+      await prepareToShow(args);
+    }
     if (!lazygit) {
       // If lazygit can't run, its terminal shows why.
       const options = await helpOptions(lazygitPath()).catch(
@@ -530,17 +564,23 @@ function start({
   listen: boolean;
   viewColumn?: vscode.ViewColumn;
 }): Lazygit {
-  const socket = listen ? newSocketPath() : undefined;
+  const dir = newLazygitDir();
+  const socket = listen ? join(dir, "socket") : undefined;
+  const focusStateFile = join(dir, "focus-state");
   return new Lazygit(
     vscode.window.createTerminal({
       name: "lazygit",
       shellPath: lazygitPath(),
       shellArgs: socket !== undefined ? [...args, `--listen=${socket}`] : args,
       cwd: workspaceFolder()?.uri,
-      // With this variable, lazygit waits for a key before it quits with an
-      // error, so that the tab stays open until the user has read the message.
-      // Versions of lazygit that don't know the variable ignore it.
-      env: { LAZYGIT_PAUSE_ON_ERROR: "1" },
+      env: {
+        // With this variable, lazygit waits for a key before it quits with an
+        // error, so that the tab stays open until the user has read the
+        // message. Versions of lazygit that don't know the variable ignore it.
+        LAZYGIT_PAUSE_ON_ERROR: "1",
+        // See Lazygit.hasFocus()
+        LAZYGIT_FOCUS_STATE_FILE: focusStateFile,
+      },
       location:
         viewColumn !== undefined
           ? { viewColumn }
@@ -550,36 +590,37 @@ function start({
       isTransient: true,
     }),
     socket,
+    focusStateFile,
   );
 }
 
 /**
- * The directory with the socket of the lazygit that was started last. lazygit
- * removes its socket when it quits, but not when VS Code closes its terminal.
- * So the extension removes the directory when it starts the next lazygit, and
- * when it is deactivated.
+ * The directory with the files of the lazygit that was started last, such as
+ * its socket. lazygit removes its socket when it quits, but not when VS Code
+ * closes its terminal. So the extension removes the directory when it starts
+ * the next lazygit, and when it is deactivated.
  */
-let socketDir: string | undefined;
+let lazygitDir: string | undefined;
 
 /**
- * Returns the path of a socket at which a new lazygit can listen for requests.
- * Each lazygit gets a new directory for its socket, so that a lazygit that the
- * new one replaces doesn't remove the new one's socket when it quits. Only the
- * user can access the directory, so other users can't send requests. It is in
- * the system's temp directory, because the path of a socket can't be longer
- * than about 100 bytes; the paths of the extension's storage directories are
- * longer.
+ * Creates a directory for the files of a new lazygit, such as the socket at
+ * which it listens for requests, and returns its path. Each lazygit gets a new
+ * directory, so that a lazygit that the new one replaces doesn't remove the
+ * new one's socket when it quits. Only the user can access the directory, so
+ * other users can't send requests. It is in the system's temp directory,
+ * because the path of a socket can't be longer than about 100 bytes; the paths
+ * of the extension's storage directories are longer.
  */
-function newSocketPath(): string {
-  removeSocketDir();
-  socketDir = fs.mkdtempSync(join(os.tmpdir(), "vscode-lazygit-"));
-  return join(socketDir, "socket");
+function newLazygitDir(): string {
+  removeLazygitDir();
+  lazygitDir = fs.mkdtempSync(join(os.tmpdir(), "vscode-lazygit-"));
+  return lazygitDir;
 }
 
-function removeSocketDir(): void {
-  if (socketDir !== undefined) {
-    fs.rmSync(socketDir, { recursive: true, force: true });
-    socketDir = undefined;
+function removeLazygitDir(): void {
+  if (lazygitDir !== undefined) {
+    fs.rmSync(lazygitDir, { recursive: true, force: true });
+    lazygitDir = undefined;
   }
 }
 

@@ -12,11 +12,13 @@ import {
   it,
   lazygitTerminal,
   openFile,
+  reportFocus,
   showLazygit,
   stopUsingFakeLazygit,
   toggle,
   useFakeLazygit,
   waitFor,
+  waitForFocus,
 } from "./helpers";
 
 function terminalConfig(): vscode.WorkspaceConfiguration {
@@ -40,6 +42,37 @@ describe("Toggling lazygit", () => {
     await showLazygit();
     assert.equal(lazygitTerminal(), terminal, "the same lazygit is shown");
     assert.equal(vscode.window.terminals.length, 1);
+  });
+
+  it("focuses lazygit if it is visible, but another part has the focus", async () => {
+    await openFile();
+    await showLazygit();
+    await vscode.commands.executeCommand("workbench.panel.markers.view.focus");
+    await waitForFocus("workbench.parts.panel");
+    await reportFocus(lazygitTerminal(), false);
+
+    await toggle();
+    await waitForFocus("workbench.parts.editor");
+    assert.ok(isLazygitActive());
+  });
+
+  it("switches back if lazygit reports that it has the focus", async () => {
+    await openFile();
+    await showLazygit();
+    await reportFocus(lazygitTerminal(), true);
+
+    await toggle();
+    await waitFor(isFileActive, "the file is the active editor");
+  });
+
+  it("switches back if lazygit doesn't report its focus", async () => {
+    await openFile();
+    await showLazygit();
+    await vscode.commands.executeCommand("workbench.panel.markers.view.focus");
+    await waitForFocus("workbench.parts.panel");
+
+    await toggle();
+    await waitFor(isFileActive, "the file is the active editor");
   });
 
   it("shows lazygit when another terminal editor is active", async () => {
