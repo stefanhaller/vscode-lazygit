@@ -10,7 +10,7 @@ The extension works best with lazygit v0.68.0 or later. If your lazygit is older
 
 To see which commit last changed a line, put the cursor on it and press <kbd>Cmd</kbd>+<kbd>Option</kbd>+<kbd>A</kbd> on macOS, <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>A</kbd> on Linux, or <kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>B</kbd> on Windows. lazygit opens the repo that the file is in, selects the commit, and shows its diff with the line selected. If several lines are selected, the first one counts.
 
-If that didn't take you to the commit you wanted to see (because this one merely renamed a symbol, for example), go up to corresponding `-` line of that change and press `<enter>` on it to hop further back into history. Use `<alt+left>` and `<alt+right>` to jump back and forward between the places you landed at.
+If that didn't take you to the commit you wanted to see (because this one merely renamed a symbol, for example), go up to the corresponding `-` line of that change and press `<enter>` on it to hop further back into history. Use `<alt+left>` and `<alt+right>` to jump back and forward between the places you landed at.
 
 lazygit reads the file from disk; in an editor with unsaved changes, it may blame the wrong line.
 
