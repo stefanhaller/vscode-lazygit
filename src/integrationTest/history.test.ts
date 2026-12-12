@@ -128,6 +128,23 @@ describe("Showing the history of lines", () => {
     ]);
   });
 
+  it("shows the selected lines when the editor's context menu passes the file", async () => {
+    const editor = await openFile();
+    editor.selection = new vscode.Selection(1, 0, 2, 4);
+
+    await vscode.commands.executeCommand(
+      "lazygit.showLineHistory",
+      editor.document.uri,
+    );
+    await waitFor(isLazygitActive, "lazygit is the active editor");
+    const terminal = lazygitTerminal();
+    assert.deepEqual(shellArgs(terminal), [
+      `--filter=${editor.document.uri.fsPath}`,
+      "--line-range=2,3",
+      `--listen=${listenSocket(terminal)}`,
+    ]);
+  });
+
   it("asks a running lazygit to show the history of the lines", async () => {
     const editor = await openFile();
     editor.selection = new vscode.Selection(2, 0, 2, 0);
