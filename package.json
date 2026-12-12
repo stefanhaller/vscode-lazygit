@@ -432,6 +432,23 @@
           "when": "resourceScheme == file",
           "group": "lazygit"
         }
+      ],
+      "editor/context": [
+        {
+          "command": "lazygit.blameLine",
+          "when": "resourceScheme == file && !isInDiffLeftEditor",
+          "group": "lazygit@1"
+        },
+        {
+          "command": "lazygit.showFileHistory",
+          "when": "resourceScheme == file && !isInDiffLeftEditor",
+          "group": "lazygit@2"
+        },
+        {
+          "command": "lazygit.showLineHistory",
+          "when": "resourceScheme == file && !isInDiffLeftEditor",
+          "group": "lazygit@3"
+        }
       ]
     },
     "configuration": {

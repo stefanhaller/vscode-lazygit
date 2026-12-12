@@ -44,6 +44,22 @@ describe("Blaming a line", () => {
     ]);
   });
 
+  it("blames the selected line when the editor's context menu passes the file", async () => {
+    const editor = await openFile();
+    editor.selection = new vscode.Selection(1, 0, 1, 0);
+
+    await vscode.commands.executeCommand(
+      "lazygit.blameLine",
+      editor.document.uri,
+    );
+    await waitFor(isLazygitActive, "lazygit is the active editor");
+    const terminal = lazygitTerminal();
+    assert.deepEqual(shellArgs(terminal), [
+      `--blame=${editor.document.uri.fsPath}:2`,
+      `--listen=${listenSocket(terminal)}`,
+    ]);
+  });
+
   it("asks a running lazygit to blame the line", async () => {
     const editor = await openFile();
     editor.selection = new vscode.Selection(2, 0, 2, 0);
