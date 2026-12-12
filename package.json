@@ -1,5 +1,5 @@
 {
-  "name": "lazygit",
+  "name": "vscode-lazygit",
   "displayName": "Lazygit",
   "description": "Use lazygit in an editor tab",
   "icon": "icon.png",

@@ -84,7 +84,9 @@ describe("The override config file", () => {
   });
 
   it("applies to lazygit in other terminals too", async () => {
-    await vscode.extensions.getExtension("stefanhaller.lazygit")?.activate();
+    await vscode.extensions
+      .getExtension("stefanhaller.vscode-lazygit")
+      ?.activate();
 
     const other = createOtherTerminal(vscode.TerminalLocation.Editor);
     await expectOverrideConfig(
