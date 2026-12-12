@@ -13,3 +13,4 @@ tsconfig.json
 .vscode-test.mjs
 out/integrationTest/
 CLAUDE.md
+AGENTS.md
