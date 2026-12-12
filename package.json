@@ -16,6 +16,14 @@
   "categories": [
     "Other"
   ],
+  "keywords": [
+    "git",
+    "lazygit",
+    "blame",
+    "history",
+    "log",
+    "tui"
+  ],
   "main": "./out/extension.js",
   "contributes": {
     "configurationDefaults": {
