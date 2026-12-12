@@ -31,8 +31,7 @@
       },
       {
         "command": "lazygit.blameLine",
-        "title": "Blame Line",
-        "category": "Lazygit"
+        "title": "Lazygit: Blame Line"
       },
       {
         "command": "lazygit.showFileHistory",
@@ -40,8 +39,7 @@
       },
       {
         "command": "lazygit.showLineHistory",
-        "title": "Show Line History",
-        "category": "Lazygit"
+        "title": "Lazygit: Show Line History"
       }
     ],
     "keybindings": [
